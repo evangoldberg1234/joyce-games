@@ -119,6 +119,7 @@
       return;
     }
     list.push({ id: id, t: 0.35 + list.length * 0.12 });
+    if (kind === "house") store.note("builds");
     armed = { kind: kind, id: id };
   }
 
@@ -225,6 +226,7 @@
       walkBtn.textContent = "Walk";
       walkBtn.addEventListener("click", function () {
         view.surface = !view.surface;
+        if (view.surface) store.note("visits");
         view.gl.setWalking(view.surface);
         walkBtn.textContent = view.surface ? "Orbit" : "Walk";
         walkBtn.className = "au-btn" + (view.surface ? " au-btn-main" : "");

@@ -1033,6 +1033,169 @@ input:focus-visible {
   50% { transform: rotate(8deg); }
 }
 
+.au-board-btn {
+  min-height: 48px;
+  padding: 6px 10px;
+}
+
+.au-board-head {
+  flex: 0 0 auto;
+  width: min(520px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.au-board-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.au-board-tabs .au-tab {
+  min-width: 0;
+  padding: 6px 2px;
+  font-size: 14px;
+}
+
+.au-board-tabs .au-tab.is-on {
+  background: #ffe14a;
+}
+
+.au-podium {
+  width: min(440px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 6px;
+  padding-top: 18px;
+}
+
+.au-pod {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 10px;
+  border-radius: 18px 18px 10px 10px;
+  border: 3px solid var(--line);
+  color: var(--ink);
+}
+
+.au-pod.is-1 { background: #ffe14a; min-height: 168px; }
+.au-pod.is-2 { background: #e6e6f2; min-height: 142px; }
+.au-pod.is-3 { background: #e8b07a; min-height: 142px; }
+
+.au-pod.is-you {
+  box-shadow: inset 0 0 0 3px #24185c;
+}
+
+.au-pod-face {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--line);
+}
+
+.au-pod.is-1 .au-pod-face {
+  width: 72px;
+  height: 72px;
+}
+
+.au-pod-face svg,
+.au-pod-face img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+  object-fit: cover;
+}
+
+.au-crown {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.au-pod-place,
+.au-pod-name,
+.au-pod-score {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  text-align: center;
+}
+
+.au-pod-place { font-size: 13px; }
+.au-pod-name { font-size: 15px; }
+.au-pod-score { font-size: 22px; }
+
+.au-you {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #24185c;
+  color: #ffe14a;
+  font-size: 12px;
+  line-height: 1.6;
+  vertical-align: middle;
+}
+
+.au-pod .au-you {
+  margin: 0;
+}
+
+.au-rank {
+  width: min(440px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fff;
+  border: 3px solid var(--line);
+}
+
+.au-rank.is-you {
+  background: #fff3a8;
+}
+
+.au-rank-n {
+  flex: 0 0 32px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.au-rank .au-profile-name {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.au-rank-score {
+  flex: 0 0 auto;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .au-scan-line {
     animation: none;

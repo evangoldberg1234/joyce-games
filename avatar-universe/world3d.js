@@ -754,6 +754,7 @@
         if (view.jumpQueued && view.walker.on) {
           view.walker.vy = 6.4;
           view.walker.on = false;
+          if (root.AUStore && root.AUStore.note) root.AUStore.note("jumps");
         }
         view.jumpQueued = false;
         view.walker.vy -= 18 * dt;

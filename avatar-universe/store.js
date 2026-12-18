@@ -194,13 +194,79 @@
       houses: bag.houses,
       planets: bag.planets,
       games: bag.games,
-      worldNumber: pretendDigits(raw.worldNumber)
+      worldNumber: pretendDigits(raw.worldNumber),
+      scores: normalizeScores(raw.scores, bag)
     };
     if (profile.portrait === "selfie" && !profile.selfie) {
       profile.portrait = (bag.avatars[0] && bag.avatars[0].id) || "preset-star";
     }
     if (raw.lock && raw.lock.on && raw.lock.pinHash) profile.lock = raw.lock;
     return profile;
+  }
+
+  function cleanCount(value) {
+    var n = Math.floor(Number(value) || 0);
+    if (n < 0) n = 0;
+    if (n > 99999) n = 99999;
+    return n;
+  }
+
+  function placedCount(bag) {
+    var n = 0;
+    var i;
+    var houses = (bag && bag.houses) || [];
+    var planets = (bag && bag.planets) || [];
+    for (i = 0; i < houses.length; i++) n += asArray(houses[i].items).length;
+    for (i = 0; i < planets.length; i++) n += asArray(planets[i].houses).length;
+    return n;
+  }
+
+  function normalizeScores(raw, bag) {
+    var src = raw && typeof raw === "object" ? raw : {};
+    var hasBuilds = Object.prototype.hasOwnProperty.call(src, "builds");
+    return {
+      builds: hasBuilds ? cleanCount(src.builds) : placedCount(bag),
+      jumps: cleanCount(src.jumps),
+      visits: cleanCount(src.visits),
+      calls: cleanCount(src.calls)
+    };
+  }
+
+  function scoreTotal(scores, kind) {
+    var src = scores || {};
+    var builds = cleanCount(src.builds);
+    var jumps = cleanCount(src.jumps);
+    var visits = cleanCount(src.visits);
+    var calls = cleanCount(src.calls);
+    if (kind === "builds") return builds;
+    if (kind === "explore") return visits + jumps;
+    if (kind === "calls") return calls;
+    return builds + jumps + visits + calls;
+  }
+
+  function note(kind) {
+    if (!memory) return null;
+    if (!memory.scores) memory.scores = normalizeScores({}, memory);
+    if (kind !== "builds" && kind !== "jumps" && kind !== "visits" && kind !== "calls") return memory.scores;
+    memory.scores[kind] = cleanCount(memory.scores[kind]) + 1;
+    persist();
+    return memory.scores;
+  }
+
+  function rankRows(entries) {
+    var list = asArray(entries).slice();
+    list.sort(function (a, b) {
+      var as = Number(a && a.score) || 0;
+      var bs = Number(b && b.score) || 0;
+      if (bs !== as) return bs - as;
+      if (!!a.you !== !!b.you) return a.you ? -1 : 1;
+      var an = String((a && a.name) || "").toLowerCase();
+      var bn = String((b && b.name) || "").toLowerCase();
+      if (an < bn) return -1;
+      if (an > bn) return 1;
+      return String(a && a.id) < String(b && b.id) ? -1 : 1;
+    });
+    return list;
   }
 
   function pretendDigits(value) {
@@ -588,6 +654,9 @@
     stats: profileStats,
     pretendDigits: pretendDigits,
     formatWorldNumber: formatWorldNumber,
+    scoreTotal: scoreTotal,
+    note: note,
+    rankRows: rankRows,
     saveAvatar: saveAvatar,
     setAvatarLock: setAvatarLock,
     removeAvatar: removeAvatar,

@@ -98,6 +98,7 @@
           else if (!drag.moved && !item && tool && tool !== "erase") {
             draft.items.push({ kind: tool, c: cell.c, r: cell.r, rot: 0 });
             selected = draft.items[draft.items.length - 1];
+            store.note("builds");
           } else if (!drag.moved && item) selected = item;
           drag = null;
         }
@@ -238,6 +239,7 @@
     if (!item && tool && tool !== "erase") {
       draft.items.push({ kind: tool, c: drag.col, r: drag.row });
       selected = draft.items[draft.items.length - 1];
+      store.note("builds");
       paint();
     }
   }

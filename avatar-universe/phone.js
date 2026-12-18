@@ -129,6 +129,8 @@
     ringTimer = window.setTimeout(function () {
       ringTimer = 0;
       silence();
+      if (!callLayer) return;
+      if (store && store.note) store.note("calls");
       art.className = "au-profile-art au-call-art is-waving";
       title.textContent = "Hello!";
       bubble.textContent = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];

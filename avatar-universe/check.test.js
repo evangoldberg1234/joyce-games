@@ -139,6 +139,34 @@ assert.ok(phoneSrc.indexOf("tel:") === -1);
 assert.ok(phoneSrc.indexOf("facetime:") === -1);
 assert.ok(phoneSrc.indexOf("fetch(") === -1);
 assert.ok(phoneSrc.indexOf("AudioContext") !== -1);
+assert.strictEqual(store.scoreTotal(store.profile().scores, "builds"), 17);
+assert.strictEqual(store.scoreTotal(store.profile().scores, "overall"), 17);
+assert.strictEqual(store.scoreTotal(store.profile().scores, "explore"), 0);
+store.note("jumps");
+store.note("visits");
+store.note("calls");
+assert.strictEqual(store.profile().scores.jumps, 1);
+assert.strictEqual(store.scoreTotal(store.profile().scores, "explore"), 2);
+assert.strictEqual(store.scoreTotal(store.profile().scores, "calls"), 1);
+assert.strictEqual(store.scoreTotal(store.profile().scores, "overall"), 20);
+var scored = store.normalizeBook({
+  profiles: [{ id: "p-score", name: "Ada", scores: { builds: -4, jumps: "no", calls: 3 } }]
+});
+assert.strictEqual(scored.profiles[0].scores.builds, 0);
+assert.strictEqual(scored.profiles[0].scores.jumps, 0);
+assert.strictEqual(scored.profiles[0].scores.calls, 3);
+var ranked = store.rankRows([
+  { id: "b", name: "B", score: 5, you: false },
+  { id: "a", name: "A", score: 5, you: true },
+  { id: "c", name: "C", score: 9, you: false }
+]);
+assert.strictEqual(ranked[0].id, "c");
+assert.strictEqual(ranked[1].id, "a");
+assert.strictEqual(ranked[2].id, "b");
+var boardSrc = fs.readFileSync(path.join(__dirname, "leaderboard.js"), "utf8");
+assert.ok(boardSrc.indexOf("fetch(") === -1);
+assert.ok(boardSrc.indexOf("http") === -1);
+assert.ok(boardSrc.indexOf("localStorage") === -1);
 
 var wide = selfie.squareCrop(400, 300);
 assert.strictEqual(wide.side, 300);

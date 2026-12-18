@@ -28,6 +28,7 @@
   AUGames.mount(document.getElementById("panel-games"));
   if (window.AUProfiles) AUProfiles.mount();
   if (window.AUPhone) AUPhone.mount();
+  if (window.AULeader) AULeader.mount();
 
   var n;
   for (n = 0; n < tabs.length; n++) {

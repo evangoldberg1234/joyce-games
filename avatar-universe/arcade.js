@@ -397,6 +397,7 @@
           body.vy = -640;
           body.on = false;
           jumpQueued = false;
+          store.note("jumps");
         }
         body.vy += 1500 * dt;
         body.x += vx * dt;
@@ -771,7 +772,10 @@
   function requestJump() {
     if (!round || round.over) return;
     if (round.kind === "star") jumpQueued = true;
-    else if (!(round.hop > 0) && !round.hopV) round.hopV = 6.2;
+    else if (!(round.hop > 0) && !round.hopV) {
+      round.hopV = 6.2;
+      store.note("jumps");
+    }
   }
 
   function jumpBar() {
@@ -805,6 +809,7 @@
       play.gl.onJump = requestJump;
     }
     play.hint.textContent = cat.byId(cat.templates, draft.template).hint;
+    store.note("visits");
     buildPad(draft.template === "maze" ? "maze" : draft.template === "sky" ? "sky" : "star");
     paintHud();
     resize();
