@@ -5,10 +5,10 @@
   var ui = window.AUUI;
 
   var PALS = [
-    { id: "pal-gumdrop", name: "Gumdrop", portrait: "preset-star", scores: { builds: 24, jumps: 6, visits: 3, calls: 2 } },
-    { id: "pal-crystal", name: "Crystal", portrait: "preset-moon", scores: { builds: 8, jumps: 16, visits: 10, calls: 3 } },
-    { id: "pal-comet", name: "Comet", portrait: "preset-pilot", scores: { builds: 5, jumps: 9, visits: 4, calls: 14 } },
-    { id: "pal-moss", name: "Moss", portrait: "preset-flower", scores: { builds: 14, jumps: 7, visits: 5, calls: 5 } }
+    { id: "pal-gumdrop", name: "Gumdrop", portrait: "preset-star", pretend: true, scores: { builds: 24, jumps: 6, visits: 3, calls: 2 } },
+    { id: "pal-crystal", name: "Crystal", portrait: "preset-moon", pretend: true, scores: { builds: 8, jumps: 16, visits: 10, calls: 3 } },
+    { id: "pal-comet", name: "Comet", portrait: "preset-pilot", pretend: true, scores: { builds: 5, jumps: 9, visits: 4, calls: 14 } },
+    { id: "pal-moss", name: "Moss", portrait: "preset-flower", pretend: true, scores: { builds: 14, jumps: 7, visits: 5, calls: 5 } }
   ];
 
   var TABS = [
@@ -57,6 +57,7 @@
         name: profiles[i].name,
         profile: profiles[i],
         you: !!(active && profiles[i].id === active.id),
+        pretend: false,
         score: store.scoreTotal(profiles[i].scores, kind),
         scores: profiles[i].scores
       });
@@ -67,6 +68,7 @@
         name: PALS[i].name,
         profile: PALS[i],
         you: false,
+        pretend: true,
         score: store.scoreTotal(PALS[i].scores, kind),
         scores: PALS[i].scores
       });
@@ -77,14 +79,16 @@
   function pod(row, place) {
     var node = ui.el("div", "au-pod is-" + place + (row.you ? " is-you" : ""));
     var places = ["1st", "2nd", "3rd"];
+    var medals = ["🥇", "🥈", "🥉"];
     node.setAttribute("aria-label", places[place - 1] + ", " + row.name + (row.you ? ", you" : "") + ", " + row.score);
     var face = ui.el("div", "au-pod-face");
     fillFace(face, row.profile);
     if (place === 1) face.appendChild(ui.el("span", "au-crown", "👑"));
     node.appendChild(face);
-    node.appendChild(ui.el("p", "au-pod-place", places[place - 1]));
+    node.appendChild(ui.el("p", "au-pod-place", medals[place - 1] + " " + places[place - 1]));
     node.appendChild(ui.el("p", "au-pod-name", row.name));
     if (row.you) node.appendChild(ui.el("p", "au-you", "You"));
+    else if (row.pretend) node.appendChild(ui.el("p", "au-pal-tag", "Pretend"));
     node.appendChild(ui.el("p", "au-pod-score", String(row.score)));
     return node;
   }
@@ -99,6 +103,7 @@
     var title = ui.el("p", "au-profile-name");
     title.appendChild(document.createTextNode(row.name));
     if (row.you) title.appendChild(ui.el("span", "au-you", "You"));
+    else if (row.pretend) title.appendChild(ui.el("span", "au-pal-tag", "Pretend"));
     copy.appendChild(title);
     copy.appendChild(ui.el("p", "au-profile-line", detail(row.scores, kind)));
     node.appendChild(copy);
@@ -119,8 +124,8 @@
     ui.clear(head);
     ui.clear(body);
     ui.clear(bar);
-    head.appendChild(ui.el("h2", "au-modal-title", "Leaderboard"));
-    head.appendChild(ui.el("p", "au-profile-kicker", "Saved on this iPad. World pals are pretend players."));
+    head.appendChild(ui.el("h2", "au-modal-title", "🏆 Leaderboard"));
+    head.appendChild(ui.el("p", "au-profile-kicker", "Saved on this iPad. Gumdrop, Crystal, Comet & Moss are pretend players."));
     var tabs = ui.el("div", "au-board-tabs");
     tabs.setAttribute("role", "tablist");
     tabs.setAttribute("aria-label", "Score");
@@ -130,6 +135,7 @@
         var b = ui.btn("au-tab" + (kind === tab.id ? " is-on" : ""), tab.label);
         b.setAttribute("aria-pressed", kind === tab.id ? "true" : "false");
         b.addEventListener("click", function () {
+          if (window.AUSfx) window.AUSfx.play("tap");
           kind = tab.id;
           paint();
         });
@@ -153,6 +159,7 @@
 
   function open() {
     if (board) return;
+    if (window.AUSfx) window.AUSfx.play("tap");
     kind = "overall";
     board = document.createElement("div");
     board.className = "au-modal au-board";

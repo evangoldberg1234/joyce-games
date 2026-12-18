@@ -1,4 +1,4 @@
-/* Houses: a dollhouse you can furnish, then invite saved people inside. */
+/* Houses: 3D Dollhouse Builder & Walk-In Interior with pop-in furniture & drag/rotate/erase. */
 (function () {
   var cat = window.AUCatalog;
   var store = window.AUStore;
@@ -6,10 +6,10 @@
   var draw = window.AUDraw;
 
   var CATS = [
+    { id: "stuff", label: "Furniture" },
     { id: "style", label: "Style" },
     { id: "wall", label: "Walls" },
     { id: "trim", label: "Roof" },
-    { id: "stuff", label: "Things" },
     { id: "guests", label: "People" }
   ];
 
@@ -19,8 +19,10 @@
   var selected = null;
   var deleteArmed = false;
   var view = null;
-  var grid = null;
+  var active = false;
+  var subMode = "place"; // look | place | walk
   var drag = null;
+  var lastPopKey = null;
 
   function ensure() {
     if (draft) return;
@@ -38,223 +40,6 @@
     return null;
   }
 
-  function paintArt() {
-    if (!view.gl && window.AU3D) {
-      view.art.innerHTML = "";
-      view.gl = AU3D.attach(view.frame, {
-        walk: true,
-        spin: true,
-        block: function (x, z) { return AU3D.blocked(x, z, draft); }
-      });
-      view.gl.setWalking(false);
-      view.gl.surfaces = function () {
-        var tops = { bed: 0.36, couch: 0.44, table: 0.46, chair: 0.32, petbed: 0.13 };
-        var found = [];
-        var items = draft.items || [];
-        var n;
-        for (n = 0; n < items.length; n++) {
-          var height = tops[items[n].kind];
-          if (!height) continue;
-          var spot = AU3D.cellCenter(items[n].c, items[n].r);
-          found.push({ x: spot.x, z: spot.z, hw: 1.15, hd: 0.75, top: height });
-        }
-        return found;
-      };
-      var walkBtn = document.createElement("button");
-      walkBtn.type = "button";
-      walkBtn.className = "au-btn";
-      walkBtn.textContent = "Walk";
-      walkBtn.addEventListener("click", function () {
-        var on = !view.gl.walking;
-        view.gl.setWalking(on);
-        walkBtn.textContent = on ? "Stop walk" : "Walk";
-        walkBtn.className = "au-btn" + (on ? " au-btn-main" : "");
-      });
-      view.gl.bar.appendChild(walkBtn);
-      view.gl.onSpin = function () {
-        if (!selected) return;
-        selected.rot = ((selected.rot || 0) + 1) % 4;
-        deleteArmed = false;
-      };
-      view.gl.onFloor = function (hit, phase) {
-        if (!hit || catId !== "stuff") return;
-        var cell = AU3D.cellOf(hit.x, hit.z);
-        if (!cell) return;
-        var item = itemAt(cell.c, cell.r);
-        if (phase === "down") {
-          drag = { item: item, c: cell.c, r: cell.r, moved: false };
-          if (item) selected = item;
-          return;
-        }
-        if (!drag) return;
-        if (phase === "move" && drag.item && (cell.c !== drag.item.c || cell.r !== drag.item.r) && !itemAt(cell.c, cell.r)) {
-          drag.item.c = cell.c;
-          drag.item.r = cell.r;
-          drag.moved = true;
-          selected = drag.item;
-        }
-        if (phase === "up") {
-          if (!drag.moved && tool === "erase" && item) removeItem(item);
-          else if (!drag.moved && !item && tool && tool !== "erase") {
-            draft.items.push({ kind: tool, c: cell.c, r: cell.r, rot: 0 });
-            selected = draft.items[draft.items.length - 1];
-            store.note("builds");
-          } else if (!drag.moved && item) selected = item;
-          drag = null;
-        }
-      };
-      var placeBtn = document.createElement("button");
-      placeBtn.type = "button";
-      placeBtn.className = "au-btn";
-      placeBtn.textContent = "Place";
-      placeBtn.addEventListener("click", function () {
-        var placing = view.gl.mode !== "place";
-        view.gl.setMode(placing ? "place" : "look");
-        placeBtn.textContent = placing ? "Look" : "Place";
-        placeBtn.className = "au-btn" + (placing ? " au-btn-main" : "");
-      });
-      view.gl.bar.appendChild(placeBtn);
-    }
-    if (view.gl) {
-      if (!draft.walk) draft.walk = { x: view.gl.walker.x, z: view.gl.walker.z, ry: view.gl.walker.ry };
-      view.gl.walker.x = draft.walk.x;
-      view.gl.walker.z = draft.walk.z;
-      view.gl.walker.ry = draft.walk.ry || Math.PI;
-      view.gl.setBuilder(function () {
-        draft.walk.x = view.gl.walker.x;
-        draft.walk.z = view.gl.walker.z;
-        draft.walk.ry = view.gl.walker.ry;
-        return AU3D.houseScene(draft, store.data().avatars, view.gl.walker, view.gl.walking);
-      });
-    } else {
-      view.art.innerHTML = draw.houseSvg(draft, store.data().avatars, draft.name || "New house");
-    }
-  }
-
-  function paintGrid() {
-    var spec = draw.frame.grid;
-    grid.style.left = spec.left + "%";
-    grid.style.top = spec.top + "%";
-    grid.style.width = spec.width + "%";
-    grid.style.height = spec.height + "%";
-    ui.clear(grid);
-    var r;
-    var c;
-    for (r = 0; r < spec.rows; r++) {
-      for (c = 0; c < spec.cols; c++) {
-        (function (col, row) {
-          var spot = ui.btn("au-spot");
-          spot.style.left = (col * 100 / spec.cols) + "%";
-          spot.style.top = (row * 100 / spec.rows) + "%";
-          spot.style.width = (100 / spec.cols) + "%";
-          spot.style.height = (100 / spec.rows) + "%";
-          var item = itemAt(col, row);
-          var label = item ? item.kind : "Empty spot";
-          spot.setAttribute("aria-label", "Row " + (row + 1) + ", column " + (col + 1) + ", " + label);
-          if (item) spot.className += " has-item";
-          if (selected && selected.c === col && selected.r === row) spot.className += " is-on";
-          spot.addEventListener("pointerdown", function (event) {
-            onSpotDown(event, col, row, spot);
-          });
-          grid.appendChild(spot);
-        })(c, r);
-      }
-    }
-  }
-
-  function onSpotDown(event, col, row, spot) {
-    if (event.button && event.button !== 0) return;
-    event.preventDefault();
-    var item = itemAt(col, row);
-    drag = {
-      pointer: event.pointerId,
-      col: col,
-      row: row,
-      item: item,
-      x: event.clientX,
-      y: event.clientY,
-      moved: false
-    };
-    if (spot.setPointerCapture) {
-      try { spot.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
-    }
-    function move(e) {
-      if (!drag || e.pointerId !== drag.pointer) return;
-      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 10) drag.moved = true;
-      var under = document.elementFromPoint(e.clientX, e.clientY);
-      var spots = grid.querySelectorAll(".au-spot");
-      var i;
-      for (i = 0; i < spots.length; i++) spots[i].classList.remove("is-over");
-      if (under && under.classList && under.classList.contains("au-spot")) under.classList.add("is-over");
-    }
-    function up(e) {
-      if (!drag || e.pointerId !== drag.pointer) return;
-      spot.removeEventListener("pointermove", move);
-      spot.removeEventListener("pointerup", up);
-      spot.removeEventListener("pointercancel", up);
-      var under = document.elementFromPoint(e.clientX, e.clientY);
-      var target = null;
-      if (under && under.classList && under.classList.contains("au-spot")) target = under;
-      finishDrag(target);
-      drag = null;
-    }
-    spot.addEventListener("pointermove", move);
-    spot.addEventListener("pointerup", up);
-    spot.addEventListener("pointercancel", up);
-  }
-
-  function finishDrag(target) {
-    deleteArmed = false;
-    if (drag.moved && drag.item && target) {
-      var col = indexOf(target);
-      if (!col) return;
-      var occupant = itemAt(col.c, col.r);
-      if (!occupant) {
-        drag.item.c = col.c;
-        drag.item.r = col.r;
-        selected = drag.item;
-      } else if (occupant !== drag.item) {
-        var tc = drag.item.c;
-        var tr = drag.item.r;
-        drag.item.c = occupant.c;
-        drag.item.r = occupant.r;
-        occupant.c = tc;
-        occupant.r = tr;
-        selected = drag.item;
-      }
-      paint();
-      return;
-    }
-    var item = itemAt(drag.col, drag.row);
-    if (tool === "erase") {
-      if (item) removeItem(item);
-      paint();
-      return;
-    }
-    if (item && !drag.moved) {
-      selected = item;
-      paint();
-      return;
-    }
-    if (!item && tool && tool !== "erase") {
-      draft.items.push({ kind: tool, c: drag.col, r: drag.row });
-      selected = draft.items[draft.items.length - 1];
-      store.note("builds");
-      paint();
-    }
-  }
-
-  function indexOf(spot) {
-    var spots = grid.querySelectorAll(".au-spot");
-    var i;
-    for (i = 0; i < spots.length; i++) {
-      if (spots[i] === spot) {
-        return { c: i % draw.frame.grid.cols, r: Math.floor(i / draw.frame.grid.cols) };
-      }
-    }
-    return null;
-  }
-
   function removeItem(item) {
     var next = [];
     var i;
@@ -268,6 +53,151 @@
     var i;
     for (i = 0; i < list.length; i++) if (list[i] === id) return true;
     return false;
+  }
+
+  function handleFloor(pt, phase) {
+    var eng = window.AU3D && AU3D.engine();
+    if (!eng || !pt) return;
+    var cell = eng.cellOf(pt.x, pt.z);
+    if (!cell) return;
+    var existing = itemAt(cell.c, cell.r);
+
+    if (phase === "down") {
+      drag = { item: existing, c: cell.c, r: cell.r, moved: false };
+      if (existing) selected = existing;
+      return;
+    }
+    if (!drag) return;
+
+    if (phase === "move" && drag.item && (cell.c !== drag.item.c || cell.r !== drag.item.r)) {
+      if (!existing) {
+        drag.item.c = cell.c;
+        drag.item.r = cell.r;
+        drag.moved = true;
+        selected = drag.item;
+        sync3D();
+      } else if (existing !== drag.item) {
+        var oc = drag.item.c;
+        var or = drag.item.r;
+        drag.item.c = existing.c;
+        drag.item.r = existing.r;
+        existing.c = oc;
+        existing.r = or;
+        drag.moved = true;
+        selected = drag.item;
+        sync3D();
+      }
+      return;
+    }
+
+    if (phase === "up") {
+      if (drag.moved) {
+        if (window.AUSfx) window.AUSfx.play("pop");
+        var movedSpot = eng.cellCenter(drag.item.c, drag.item.r);
+        eng.sparkleAt(movedSpot.x, 0.5, movedSpot.z, 10);
+      } else if (tool === "erase" && existing) {
+        var delSpot = eng.cellCenter(existing.c, existing.r);
+        removeItem(existing);
+        if (window.AUSfx) window.AUSfx.play("erase");
+        eng.sparkleAt(delSpot.x, 0.4, delSpot.z, 8);
+      } else if (!existing && tool && tool !== "erase") {
+        var placed = { kind: tool, c: cell.c, r: cell.r, rot: 0 };
+        draft.items.push(placed);
+        selected = placed;
+        lastPopKey = placed.c + ":" + placed.r + ":" + placed.kind;
+        store.note("builds");
+        if (window.AUSfx) window.AUSfx.play("place");
+        var spot = eng.cellCenter(cell.c, cell.r);
+        eng.sparkleAt(spot.x, 0.55, spot.z, 16);
+      } else if (existing) {
+        selected = existing;
+        if (window.AUSfx) window.AUSfx.play("tap");
+      }
+      drag = null;
+      deleteArmed = false;
+      paintTools();
+      sync3D();
+    }
+  }
+
+  function setMode(next) {
+    subMode = next;
+    if (window.AUSfx) window.AUSfx.play("tap");
+    if (window.AUApp && window.AUApp.setDrawerOpen) {
+      window.AUApp.setDrawerOpen(next !== "walk");
+    }
+    var eng = window.AU3D && AU3D.engine();
+    if (eng) eng.setHouseMode(next, store.data().avatars);
+    paintTools();
+    paintHint();
+  }
+
+  function paintTools() {
+    if (!active || !window.AU3D) return;
+    var btns = [];
+
+    var orbitBtn = ui.btn("au-tool-pill" + (subMode === "look" ? " is-on" : ""), "👀 Orbit");
+    orbitBtn.addEventListener("click", function () { setMode("look"); });
+    btns.push(orbitBtn);
+
+    var placeBtn = ui.btn("au-tool-pill" + (subMode === "place" ? " is-on" : ""), "🪑 Place");
+    placeBtn.addEventListener("click", function () { setMode("place"); });
+    btns.push(placeBtn);
+
+    var walkBtn = ui.btn("au-tool-pill" + (subMode === "walk" ? " is-on" : ""), "🚶 Walk");
+    walkBtn.addEventListener("click", function () { setMode(subMode === "walk" ? "look" : "walk"); });
+    btns.push(walkBtn);
+
+    if (selected && subMode !== "walk") {
+      var rotBtn = ui.btn("au-tool-pill", "🔄 Rotate");
+      rotBtn.addEventListener("click", function () {
+        if (!selected) return;
+        selected.rot = ((selected.rot || 0) + 1) % 4;
+        if (window.AUSfx) window.AUSfx.play("pop");
+        sync3D();
+      });
+      btns.push(rotBtn);
+
+      var delBtn = ui.btn("au-tool-pill", "🗑️ Remove");
+      delBtn.addEventListener("click", function () {
+        if (!selected) return;
+        removeItem(selected);
+        if (window.AUSfx) window.AUSfx.play("erase");
+        paintTools();
+        sync3D();
+      });
+      btns.push(delBtn);
+    }
+
+    AU3D.setQuickTools(btns);
+    AU3D.setControlsVisible(subMode === "walk");
+  }
+
+  function paintHint() {
+    if (!view) return;
+    var hint = "Tap the floor to place furniture, or drag a piece to move it! Switch to Orbit to spin the room.";
+    if (subMode === "look") hint = "Drag to orbit your 3D house! Tap Place to decorate, or Walk to stroll inside.";
+    if (subMode === "walk") hint = "Use the thumbstick or WASD + SPACE / JUMP to explore inside your house!";
+    if (catId === "guests" && subMode !== "walk") hint = "Tap people to invite them inside your house!";
+    if (tool === "erase" && catId === "stuff" && subMode === "place") hint = "Tap any furniture item on the floor to remove it.";
+    view.hint.textContent = hint;
+  }
+
+  function sync3D() {
+    if (!active || !window.AU3D) return;
+    ensure();
+    var pop = lastPopKey;
+    lastPopKey = null;
+    AU3D.whenReady(function (eng) {
+      if (!active) return;
+      eng.showHouse(draft, store.data().avatars, {
+        walk: subMode === "walk",
+        place: subMode === "place",
+        selectedItem: selected,
+        popKey: pop,
+        onFloor: handleFloor
+      });
+    });
   }
 
   function paintOptions() {
@@ -296,52 +226,43 @@
       return;
     }
     if (catId === "guests") {
-      var people = [];
       var avatars = store.data().avatars;
-      var i;
-      for (i = 0; i < avatars.length; i++) {
-        people.push({ id: avatars[i].id, label: avatars[i].name, color: null });
-      }
-      if (!people.length) {
+      if (!avatars.length) {
         ui.clear(view.opts);
         view.opts.appendChild(ui.el("p", "au-empty", "Save a person first."));
         return;
       }
+      var people = avatars.map(function (a) { return { id: a.id, label: a.name }; });
       ui.fillPicks(view.opts, people, function (item) { return guestOn(item.id); }, function (item) {
         deleteArmed = false;
         if (guestOn(item.id)) {
-          var kept = [];
-          for (i = 0; i < draft.guests.length; i++) if (draft.guests[i] !== item.id) kept.push(draft.guests[i]);
-          draft.guests = kept;
+          draft.guests = draft.guests.filter(function (g) { return g !== item.id; });
         } else if (draft.guests.length < 4) {
           draft.guests.push(item.id);
         } else {
-          view.hint.textContent = "Four people fit in a house. Tap one to invite someone else.";
+          view.hint.textContent = "Four people fit in a house. Tap one to swap.";
         }
         paint();
       });
       return;
     }
     var things = cat.furniture.slice();
-    things.push({ id: "erase", label: "Erase" });
+    things.push({ id: "erase", label: "🗑️ Erase" });
     ui.fillPicks(view.opts, things, function (item) { return tool === item.id; }, function (item) {
       tool = item.id;
+      if (subMode === "look") subMode = "place";
       deleteArmed = false;
       paint();
     });
   }
 
   function paint() {
+    if (!view) return;
     ensure();
     if (!draft.items) draft.items = [];
     if (!draft.guests) draft.guests = [];
-    paintArt();
-    if (!view.gl) paintGrid();
     view.name.value = draft.name || "";
-    var hint = "Drag to look around. Place, then tap the floor. The stick walks.";
-    if (catId === "guests") hint = "Tap people to invite them in. Tap again to send them out.";
-    if (tool === "erase" && catId === "stuff") hint = "Tap a piece to take it out of the room.";
-    view.hint.textContent = hint;
+    paintHint();
     ui.fillCats(view.cats, CATS, catId, function (id) {
       catId = id;
       deleteArmed = false;
@@ -358,14 +279,14 @@
     });
     view.del.textContent = deleteArmed ? "Sure?" : "Delete";
     view.del.disabled = !draft.id;
+    if (active) {
+      paintTools();
+      sync3D();
+    }
   }
 
   function mount(root) {
     view = ui.editor(root);
-    grid = ui.el("div", "au-grid");
-    view.frame.appendChild(grid);
-    view.frame.className += " au-frame-scene";
-    ui.watch(view.stage, view.frame, draw.frame.ratio);
     view.name.placeholder = "House name";
     view.name.addEventListener("input", function () {
       draft.name = view.name.value;
@@ -377,20 +298,27 @@
     view.actions.appendChild(view.save);
     view.actions.appendChild(view.fresh);
     view.actions.appendChild(view.del);
+
     view.save.addEventListener("click", function () {
       draft.name = view.name.value.replace(/^\s+|\s+$/g, "");
       var saved = store.saveHouse(draft);
       draft = store.clone(saved);
       deleteArmed = false;
+      if (window.AUSfx) window.AUSfx.play("save");
+      var eng = window.AU3D && AU3D.engine();
+      if (eng) eng.sparkleAt(0, 1.4, 0, 20);
       paint();
     });
+
     view.fresh.addEventListener("click", function () {
       draft = cat.blankHouse();
       selected = null;
       deleteArmed = false;
+      if (window.AUSfx) window.AUSfx.play("tap");
       paint();
       view.name.focus();
     });
+
     view.del.addEventListener("click", function () {
       if (!draft.id) return;
       if (!deleteArmed) {
@@ -402,8 +330,10 @@
       draft = null;
       selected = null;
       deleteArmed = false;
+      if (window.AUSfx) window.AUSfx.play("erase");
       paint();
     });
+
     if (store.onSwitch) {
       store.onSwitch(function () {
         draft = null;
@@ -415,5 +345,16 @@
     paint();
   }
 
-  window.AUHouses = { mount: mount, refit: function () { if (view) paint(); } };
+  window.AUHouses = {
+    mount: mount,
+    activate: function () {
+      active = true;
+      subMode = "place";
+      paint();
+    },
+    deactivate: function () {
+      active = false;
+      subMode = "look";
+    }
+  };
 })();

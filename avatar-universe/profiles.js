@@ -1,4 +1,4 @@
-/* Player profiles. Each one keeps its own people, houses, planets, and games. */
+/* Player profiles with local selfies, 3D avatar snapshot, and Face ID + PIN lock. */
 (function () {
   var store = window.AUStore;
   var cat = window.AUCatalog;
@@ -120,7 +120,6 @@
     var badge = badgeOf(profile.badge);
     var counts = store.stats(profile);
     var node = ui.el("article", "au-profile-card" + (isOn ? " is-on" : ""));
-    node.style.background = isOn ? "#ffffff" : "rgba(255,255,255,0.94)";
     var top = ui.el("div", "au-profile-top");
     var art = ui.el("div", "au-profile-art");
     fillPortrait(art, profile, profile.avatars);
@@ -133,7 +132,7 @@
     pill.style.background = theme.color;
     pill.style.color = theme.ink;
     copy.appendChild(pill);
-    if (profile.lock && profile.lock.on) copy.appendChild(ui.el("p", "au-profile-lock", "Face ID on"));
+    if (profile.lock && profile.lock.on) copy.appendChild(ui.el("p", "au-profile-lock", "🔒 Face ID on"));
     top.appendChild(copy);
     node.appendChild(top);
     if (isOn) {
@@ -147,7 +146,8 @@
       node.appendChild(creationLine("Houses", profile.houses));
       node.appendChild(creationLine("Planets", profile.planets));
       node.appendChild(creationLine("Games", profile.games));
-      var face = ui.btn("au-btn au-face", profile.lock && profile.lock.on ? "Face ID on" : "Set up Face ID");
+      var actions = ui.el("div", "au-actions");
+      var face = ui.btn("au-btn au-face", profile.lock && profile.lock.on ? "🔒 Face ID on" : "🔒 Set up Face ID");
       face.addEventListener("click", function () {
         var who = faceWho(store.profile());
         if (!window.AUFace) return;
@@ -159,21 +159,24 @@
         }
         AUFace.settings(who).then(paint);
       });
-      node.appendChild(face);
-      var call = ui.btn("au-btn", "Call");
+      var call = ui.btn("au-btn", "📞 Call");
       call.addEventListener("click", function () {
         if (window.AUPhone) AUPhone.call(store.profile());
       });
-      node.appendChild(call);
+      actions.appendChild(face);
+      actions.appendChild(call);
+      node.appendChild(actions);
     } else {
-      var use = ui.btn("au-btn", "Switch to " + profile.name);
+      var actionsOther = ui.el("div", "au-actions");
+      var use = ui.btn("au-btn au-btn-main", "Switch to " + profile.name);
       use.addEventListener("click", function () { choose(profile); });
-      var callOther = ui.btn("au-btn", "Call");
+      var callOther = ui.btn("au-btn", "📞 Call");
       callOther.addEventListener("click", function () {
         if (window.AUPhone) AUPhone.call(profile);
       });
-      node.appendChild(use);
-      node.appendChild(callOther);
+      actionsOther.appendChild(use);
+      actionsOther.appendChild(callOther);
+      node.appendChild(actionsOther);
     }
     return node;
   }
@@ -184,14 +187,9 @@
     ui.clear(body);
     ui.clear(bar);
     body.appendChild(ui.el("h2", "au-modal-title", "Profiles"));
-    body.appendChild(ui.el("p", "au-modal-copy", "Each profile keeps its own people, houses, planets, and games on this iPad."));
+    body.appendChild(ui.el("p", "au-modal-copy", "Each profile keeps its own 3D people, houses, planets, games, and scores on this iPad."));
     var i;
     for (i = 0; i < all.length; i++) body.appendChild(card(all[i], all[i].id === active.id));
-    var phone = ui.btn("au-btn", "World Phone");
-    phone.addEventListener("click", function () {
-      if (window.AUPhone) AUPhone.open();
-    });
-    body.appendChild(phone);
     var edit = ui.btn("au-btn au-btn-main", "Edit");
     var fresh = ui.btn("au-btn", "New");
     var close = ui.btn("au-btn", "Close");
@@ -246,6 +244,7 @@
     bio.setAttribute("aria-label", "Tagline");
     bio.autocomplete = "off";
     bio.value = current.bio || "";
+
     function paintPreview() {
       fillPortrait(preview, {
         portrait: chosen.portrait,
@@ -253,6 +252,7 @@
         name: name.value || "Friend"
       }, editingNew ? [] : store.profile().avatars);
     }
+
     function takeSelfie() {
       if (!window.AUSelfie) return;
       AUSelfie.open({
@@ -266,6 +266,25 @@
         }
       });
     }
+
+    function snap3DAvatar() {
+      var eng = window.AUWorld3D;
+      if (!eng || !eng.snapshotAvatar) return;
+      var look = draw.portraitLook(
+        { portrait: chosen.portrait },
+        editingNew ? [] : store.profile().avatars
+      );
+      var url = eng.snapshotAvatar(look, 256);
+      if (url && (!window.AUSelfie || AUSelfie.isSelfieUrl(url))) {
+        chosen.selfie = url;
+        chosen.portrait = "selfie";
+        if (window.AUSfx) window.AUSfx.play("pop");
+        paintPicks();
+        paintPreview();
+        paintSelfieTools();
+      }
+    }
+
     var portraits = ui.el("div", "au-row");
     var badgeRow = ui.el("div", "au-row");
     var themeRow = ui.el("div", "au-row");
@@ -299,6 +318,7 @@
       for (i = 0; i < cat.badges.length; i++) addPick(badgeRow, cat.badges[i].id, cat.badges[i].label, null, "badge");
       for (i = 0; i < cat.themes.length; i++) addPick(themeRow, cat.themes[i].id, cat.themes[i].label, cat.themes[i].color, "theme");
     }
+
     body.appendChild(preview);
     body.appendChild(name);
     body.appendChild(bio);
@@ -306,28 +326,33 @@
     worldNum.type = "text";
     worldNum.inputMode = "numeric";
     worldNum.maxLength = 4;
-    worldNum.placeholder = "101";
+    worldNum.placeholder = "303";
     worldNum.setAttribute("aria-label", "Pretend World Number, not a real phone");
     worldNum.autocomplete = "off";
     worldNum.value = editingNew ? "" : (current.worldNumber || "");
-    body.appendChild(ui.el("p", "au-profile-kicker", "Pretend number"));
+    body.appendChild(ui.el("p", "au-profile-kicker", "Pretend number (shown as WORLD-303, not a real phone)"));
     body.appendChild(worldNum);
-    body.appendChild(ui.el("p", "au-profile-kicker", "Not a real phone. Digits only, shown as WORLD-101."));
+
     var selfieTools = ui.el("div", "au-actions au-selfie-tools");
     function paintSelfieTools() {
       ui.clear(selfieTools);
-      var take = ui.btn("au-btn", chosen.selfie ? "Retake selfie" : "Take Selfie");
+      var take = ui.btn("au-btn", chosen.selfie ? "📸 Retake Selfie" : "📸 Take Selfie");
       take.addEventListener("click", takeSelfie);
       selfieTools.appendChild(take);
+
+      var snap3d = ui.btn("au-btn", "✨ 3D Snapshot");
+      snap3d.addEventListener("click", snap3DAvatar);
+      selfieTools.appendChild(snap3d);
+
       if (!chosen.selfie) return;
-      var use = ui.btn("au-btn" + (chosen.portrait === "selfie" ? " au-btn-main" : ""), "Use selfie");
+      var use = ui.btn("au-btn" + (chosen.portrait === "selfie" ? " au-btn-main" : ""), "Use photo");
       use.addEventListener("click", function () {
         chosen.portrait = "selfie";
         paintPicks();
         paintPreview();
         paintSelfieTools();
       });
-      var drop = ui.btn("au-btn au-btn-quiet", "Remove selfie");
+      var drop = ui.btn("au-btn au-btn-quiet", "Remove photo");
       drop.addEventListener("click", function () {
         chosen.selfie = "";
         if (chosen.portrait === "selfie") chosen.portrait = "preset-star";
@@ -338,12 +363,13 @@
       selfieTools.appendChild(use);
       selfieTools.appendChild(drop);
     }
+
     body.appendChild(ui.el("p", "au-profile-kicker", "Portrait"));
     body.appendChild(selfieTools);
     body.appendChild(portraits);
     body.appendChild(ui.el("p", "au-profile-kicker", "Badge"));
     body.appendChild(badgeRow);
-    body.appendChild(ui.el("p", "au-profile-kicker", "Color"));
+    body.appendChild(ui.el("p", "au-profile-kicker", "Theme Color"));
     body.appendChild(themeRow);
     paintPicks();
     paintPreview();
@@ -364,6 +390,7 @@
       };
       if (editingNew) store.createProfile(fields);
       else store.updateProfile(fields);
+      if (window.AUSfx) window.AUSfx.play("save");
       mode = "list";
       editingNew = false;
       deleteArmed = false;
@@ -405,6 +432,7 @@
 
   function openSheet() {
     if (sheet) return;
+    if (window.AUSfx) window.AUSfx.play("tap");
     mode = "list";
     editingNew = false;
     deleteArmed = false;
@@ -434,5 +462,5 @@
     paintBtn();
   }
 
-  window.AUProfiles = { mount: mount };
+  window.AUProfiles = { mount: mount, open: openSheet };
 })();

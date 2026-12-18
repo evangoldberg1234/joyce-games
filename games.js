@@ -62,7 +62,7 @@ const JOYCE_GAMES = [
   {
     title: "JOYCE'S WORLD",
     emoji: "🪐",
-    about: "Create people, houses, and planets, then play mini-games in the worlds you made.",
+    about: "Create 3D people, houses, and planets, then explore and play 3D mini-games in the worlds you made.",
     href: "avatar-universe/index.html",
     accent: "#d4c2ff"
   }

@@ -136,9 +136,9 @@
       { id: "galaxy", label: "Galaxy", sky: "#1b1448", ground: "#3a2280", accent: "#ff8ad4", deep: "#120c30" }
     ],
     templates: [
-      { id: "star", label: "Star Collector", hint: "Move and jump. Grab treats. Dodge trouble." },
-      { id: "sky", label: "Sky Catcher", hint: "Slide under falling treats. Skip the hazards." },
-      { id: "maze", label: "Planet Maze", hint: "Walk the maze, collect stars, then reach the flag." }
+      { id: "star", label: "Star Dash", hint: "Run and jump around your 3D planet! Grab treats and dodge trouble." },
+      { id: "sky", label: "Cloud Hopper", hint: "Hop across floating 3D clouds, collect treats, and reach the finish star!" },
+      { id: "maze", label: "3D Maze Run", hint: "Explore a 3D biome maze, gather treats, and race to the flag!" }
     ],
     treats: [
       { id: "star", label: "Star", color: "#ffe14a" },

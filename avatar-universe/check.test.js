@@ -237,4 +237,53 @@ assert.ok(selfieSrc.indexOf("capture") !== -1);
 assert.ok(selfieSrc.indexOf("fetch(") === -1);
 assert.ok(selfieSrc.indexOf("XMLHttpRequest") === -1);
 
+/* Three.js local vendoring & 3D toybox module checks */
+assert.ok(fs.existsSync(path.join(__dirname, "vendor/three.module.min.js")));
+assert.ok(fs.existsSync(path.join(__dirname, "vendor/OrbitControls.js")));
+var orbitSrc = fs.readFileSync(path.join(__dirname, "vendor/OrbitControls.js"), "utf8");
+assert.ok(orbitSrc.indexOf("./three.module.min.js") !== -1);
+
+var threeModules = [
+  "three/materials.js",
+  "three/particles3d.js",
+  "three/avatar3d.js",
+  "three/furniture3d.js",
+  "three/planet3d.js",
+  "three/minigames3d.js",
+  "three/engine.js"
+];
+threeModules.forEach(function (rel) {
+  var src = fs.readFileSync(path.join(__dirname, rel), "utf8");
+  assert.ok(src.indexOf("http://") === -1, rel + " has no http URLs");
+  assert.ok(src.indexOf("https://") === -1, rel + " has no https URLs");
+  assert.ok(src.indexOf("fetch(") === -1, rel + " makes no network calls");
+});
+
+var engineSrc = fs.readFileSync(path.join(__dirname, "three/engine.js"), "utf8");
+assert.ok(engineSrc.indexOf("OrbitControls") !== -1);
+assert.ok(engineSrc.indexOf("event.preventDefault()") !== -1);
+assert.ok(engineSrc.indexOf("snapshotAvatar") !== -1);
+
+/* Verify all 7 biomes and 3 mini-game templates exist in catalog */
+["candy", "ocean", "crystal", "forest", "desert", "cloud", "galaxy"].forEach(function (b) {
+  assert.ok(catalog.byId(catalog.biomes, b), "biome " + b);
+});
+["star", "sky", "maze"].forEach(function (t) {
+  assert.ok(catalog.byId(catalog.templates, t), "template " + t);
+});
+
+/* Verify SFX mute toggle works cleanly without AudioContext in Node */
+var sfx = require("./sfx.js");
+assert.strictEqual(sfx.isMuted(), false);
+assert.strictEqual(sfx.toggle(), true);
+assert.strictEqual(sfx.isMuted(), true);
+assert.strictEqual(sfx.toggle(), false);
+
+/* Verify Pretend Pals are clearly labeled in Phone & Leaderboard */
+assert.ok(phoneSrc.indexOf("Pretend call. Not a real phone.") !== -1);
+["Gumdrop", "Crystal", "Comet", "Moss"].forEach(function (pal) {
+  assert.ok(phoneSrc.indexOf(pal) !== -1, "phone pal " + pal);
+  assert.ok(boardSrc.indexOf(pal) !== -1, "board pal " + pal);
+});
+
 console.log("avatar universe checks ok");
