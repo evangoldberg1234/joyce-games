@@ -4,18 +4,25 @@
   var draw = window.AUDraw;
   var ui = window.AUUI;
 
+  var PRETEND_PALS = [
+    { id: "pal-gumdrop", name: "Gumdrop", portrait: "preset-star", worldNumber: "201", pretend: true, greeting: "Hi! My candy planet smells like frosting!" },
+    { id: "pal-crystal", name: "Crystal", portrait: "preset-moon", worldNumber: "202", pretend: true, greeting: "Hello! Come explore my crystal cave!" },
+    { id: "pal-comet", name: "Comet", portrait: "preset-pilot", worldNumber: "203", pretend: true, greeting: "Zoom! Ready for a Cloud Hopper race?" },
+    { id: "pal-moss", name: "Moss", portrait: "preset-flower", worldNumber: "204", pretend: true, greeting: "Hi friend! I planted glowing flowers!" }
+  ];
+
   var GREETINGS = [
     "Hi! I was building a planet.",
-    "Hello! Want to play?",
-    "You called! I saved you a star.",
-    "Hi from my house!",
+    "Hello! Want to play a 3D game?",
+    "You called! I saved you a golden star.",
+    "Hi from my cozy house!",
     "Beep beep. I mean, hello!"
   ];
   var EMOTES = [
-    { id: "wave", label: "Wave", line: "I'm waving!" },
-    { id: "laugh", label: "Laugh", line: "Hee hee!" },
-    { id: "heart", label: "Heart", line: "I like you!" },
-    { id: "star", label: "Star", line: "You get a star!" }
+    { id: "wave", label: "👋 Wave", burst: "👋", line: "I'm waving back!" },
+    { id: "laugh", label: "😂 Laugh", burst: "😂", line: "Hee hee! That's so funny!" },
+    { id: "heart", label: "💖 Heart", burst: "💖", line: "Sending you a big heart!" },
+    { id: "star", label: "⭐ Star", burst: "⭐", line: "You get a shiny gold star!" }
   ];
 
   var phone = null;
@@ -41,8 +48,15 @@
     if (draw) node.innerHTML = draw.portraitSvg(profile, (profile && profile.avatars) || []);
   }
 
+  function allContacts() {
+    var list = store.profiles().slice();
+    var i;
+    for (i = 0; i < PRETEND_PALS.length; i++) list.push(PRETEND_PALS[i]);
+    return list;
+  }
+
   function findNumber(digits) {
-    var all = store.profiles();
+    var all = allContacts();
     var i;
     for (i = 0; i < all.length; i++) if (all[i].worldNumber === digits) return all[i];
     return null;
@@ -66,13 +80,14 @@
 
   function startRing() {
     silence();
+    if (window.AUSfx && window.AUSfx.isMuted && window.AUSfx.isMuted()) return;
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     var ctx = new AudioCtx();
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.value = 440;
+    osc.frequency.value = 523.25;
     gain.gain.value = 0.035;
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -81,14 +96,30 @@
     var step = 0;
     var pulse = window.setInterval(function () {
       step += 1;
-      osc.frequency.value = step % 2 ? 494 : 440;
-      gain.gain.value = step % 2 ? 0.02 : 0.04;
-    }, 420);
+      osc.frequency.value = step % 2 ? 659.25 : 523.25;
+      gain.gain.value = step % 2 ? 0.025 : 0.04;
+    }, 380);
     stopRing = function () {
       window.clearInterval(pulse);
       try { osc.stop(); } catch (err) { /* already stopped */ }
       try { ctx.close(); } catch (err2) { /* already closed */ }
     };
+  }
+
+  function spawnBurst(stage, symbol) {
+    if (!stage) return;
+    var i;
+    for (i = 0; i < 6; i++) {
+      var sp = ui.el("span", "au-call-float", symbol);
+      sp.style.left = (18 + Math.random() * 64) + "%";
+      sp.style.animationDelay = (i * 0.07) + "s";
+      stage.appendChild(sp);
+      (function (node) {
+        window.setTimeout(function () {
+          if (node.parentNode) node.parentNode.removeChild(node);
+        }, 1250);
+      })(sp);
+    }
   }
 
   function hangUp() {
@@ -104,48 +135,62 @@
     callLayer.className = "au-call";
     callLayer.setAttribute("role", "dialog");
     callLayer.setAttribute("aria-modal", "true");
-    callLayer.setAttribute("aria-label", "Pretend call");
+    callLayer.setAttribute("aria-label", "Pretend video call");
+
     var body = ui.el("div", "au-call-body");
-    var title = ui.el("h2", "au-modal-title", "Calling");
-    var who = ui.el("p", "au-profile-kicker", profile.name + " · " + label(profile));
-    var note = ui.el("p", "au-profile-kicker", "Pretend call. Not a real phone.");
+    var badge = ui.el("p", "au-call-badge", "Pretend call. Not a real phone.");
+    var title = ui.el("h2", "au-modal-title", "Calling " + profile.name + "…");
+    var who = ui.el("p", "au-profile-kicker", label(profile) + (profile.pretend ? " · Pretend pal" : ""));
+    var stage = ui.el("div", "au-call-stage");
     var art = ui.el("div", "au-profile-art au-call-art au-ringing");
     fillPortrait(art, profile);
+    stage.appendChild(art);
+
     var bubble = ui.el("p", "au-call-bubble", "Ringing…");
     var emotes = ui.el("div", "au-actions au-call-emotes");
+
+    body.appendChild(badge);
     body.appendChild(title);
     body.appendChild(who);
-    body.appendChild(note);
-    body.appendChild(art);
+    body.appendChild(stage);
     body.appendChild(bubble);
     body.appendChild(emotes);
+
     var bar = ui.el("div", "au-modal-bar");
-    var hang = ui.btn("au-btn au-hangup", "Hang Up");
+    var hang = ui.btn("au-btn au-hangup", "📵 Hang Up");
     hang.addEventListener("click", hangUp);
     bar.appendChild(hang);
+
     callLayer.appendChild(body);
     callLayer.appendChild(bar);
     document.body.appendChild(callLayer);
+
     ringTimer = window.setTimeout(function () {
       ringTimer = 0;
       silence();
       if (!callLayer) return;
       if (store && store.note) store.note("calls");
+      if (window.AUSfx) window.AUSfx.play("emote");
       art.className = "au-profile-art au-call-art is-waving";
-      title.textContent = "Hello!";
-      bubble.textContent = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+      title.textContent = "Connected with " + profile.name + "!";
+      bubble.textContent = profile.greeting || GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+      spawnBurst(stage, "✨");
       var i;
       for (i = 0; i < EMOTES.length; i++) {
         (function (emote) {
-          var b = ui.btn("au-btn", emote.label);
+          var b = ui.btn("au-btn au-emote-btn", emote.label);
           b.addEventListener("click", function () {
+            if (window.AUSfx) window.AUSfx.play("emote");
+            art.className = "au-profile-art au-call-art";
+            void art.offsetWidth;
             art.className = "au-profile-art au-call-art is-waving";
             bubble.textContent = emote.line;
+            spawnBurst(stage, emote.burst);
           });
           emotes.appendChild(b);
         })(EMOTES[i]);
       }
-    }, 1400);
+    }, 1150);
   }
 
   function closePhone() {
@@ -160,46 +205,31 @@
     var bar = phone.querySelector(".au-modal-bar");
     ui.clear(body);
     ui.clear(bar);
-    body.appendChild(ui.el("h2", "au-modal-title", "World Phone"));
-    body.appendChild(ui.el("p", "au-profile-kicker", "Pretend calls only. These are not real phone numbers."));
-    var screen = ui.el("p", "au-phone-screen", "WORLD-" + dial);
+    body.appendChild(ui.el("h2", "au-modal-title", "📞 World Phone"));
+    body.appendChild(ui.el("p", "au-profile-kicker", "Pretend call. Not a real phone. In-game World Numbers only."));
+    var screen = ui.el("p", "au-phone-screen", "WORLD-" + (dial || "___"));
     body.appendChild(screen);
     var status = ui.el("p", "au-profile-kicker", "");
     body.appendChild(status);
-    var all = store.profiles();
-    var i;
-    for (i = 0; i < all.length; i++) {
-      (function (profile) {
-        var row = ui.el("div", "au-phone-row");
-        var art = ui.el("div", "au-profile-face");
-        fillPortrait(art, profile);
-        row.appendChild(art);
-        var copy = ui.el("div", "au-profile-copy");
-        copy.appendChild(ui.el("p", "au-profile-name", profile.name));
-        copy.appendChild(ui.el("p", "au-profile-line", label(profile)));
-        row.appendChild(copy);
-        var call = ui.btn("au-btn au-btn-main", "Call");
-        call.addEventListener("click", function () { showCall(profile); });
-        row.appendChild(call);
-        body.appendChild(row);
-      })(all[i]);
-    }
+
     var pad = ui.el("div", "au-pin");
     var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "Call"];
+    var i;
     for (i = 0; i < keys.length; i++) {
       (function (key) {
-        var b = ui.btn("au-key", key === "⌫" ? "Del" : key);
+        var b = ui.btn("au-key" + (key === "Call" ? " au-key-call" : ""), key === "⌫" ? "Del" : key);
         b.setAttribute("aria-label", key === "⌫" ? "Delete digit" : key === "Call" ? "Call this pretend number" : key);
         b.addEventListener("click", function () {
+          if (window.AUSfx) window.AUSfx.play("tap");
           if (key === "⌫") dial = dial.slice(0, -1);
           else if (key === "Call") {
             if (dial.length < 3) {
-              status.textContent = "Type a pretend number.";
+              status.textContent = "Type a 3- or 4-digit pretend number.";
               return;
             }
             var who = findNumber(dial);
             if (!who) {
-              status.textContent = "Nobody has that pretend number.";
+              status.textContent = "Nobody has that pretend number yet.";
               return;
             }
             showCall(who);
@@ -211,6 +241,29 @@
       })(keys[i]);
     }
     body.appendChild(pad);
+
+    body.appendChild(ui.el("p", "au-profile-kicker au-section-kicker", "Contacts & Pretend Pals"));
+    var all = allContacts();
+    for (i = 0; i < all.length; i++) {
+      (function (profile) {
+        var row = ui.el("div", "au-phone-row");
+        var art = ui.el("div", "au-profile-face");
+        fillPortrait(art, profile);
+        row.appendChild(art);
+        var copy = ui.el("div", "au-profile-copy");
+        var nameLine = ui.el("p", "au-profile-name");
+        nameLine.appendChild(document.createTextNode(profile.name));
+        if (profile.pretend) nameLine.appendChild(ui.el("span", "au-pal-tag", "Pretend"));
+        copy.appendChild(nameLine);
+        copy.appendChild(ui.el("p", "au-profile-line", label(profile)));
+        row.appendChild(copy);
+        var call = ui.btn("au-btn au-btn-main", "📞 Call");
+        call.addEventListener("click", function () { showCall(profile); });
+        row.appendChild(call);
+        body.appendChild(row);
+      })(all[i]);
+    }
+
     var close = ui.btn("au-btn", "Close");
     close.addEventListener("click", closePhone);
     bar.appendChild(close);
@@ -218,6 +271,7 @@
 
   function open() {
     if (phone) return;
+    if (window.AUSfx) window.AUSfx.play("tap");
     dial = "";
     phone = document.createElement("div");
     phone.className = "au-modal au-phone";
