@@ -566,9 +566,24 @@
     }
   };
 
+  function portraitLook(profile, avatars) {
+    var c = cat();
+    var preset = find(c.presets, profile && profile.portrait);
+    if (preset) return preset;
+    var who = find(avatars || [], profile && profile.portrait);
+    if (who) return who;
+    return (c.presets && c.presets[0]) || { skin: "peach", hair: "bob", hairColor: "violet", eyes: "happy", outfit: "dress", outfitColor: "pink", hat: "none", pet: "none" };
+  }
+
+  function portraitSvg(profile, avatars) {
+    return avatarSvg(portraitLook(profile, avatars), (profile && profile.name) || "Profile");
+  }
+
   root.AUDraw = {
     avatarSvg: avatarSvg,
     avatarInner: avatarInner,
+    portraitLook: portraitLook,
+    portraitSvg: portraitSvg,
     houseSvg: houseSvg,
     planetSvg: planetSvg,
     surfacePoint: surfacePoint,

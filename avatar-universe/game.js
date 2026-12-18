@@ -26,6 +26,7 @@
   AUHouses.mount(document.getElementById("panel-houses"));
   AUPlanets.mount(document.getElementById("panel-planets"));
   AUGames.mount(document.getElementById("panel-games"));
+  if (window.AUProfiles) AUProfiles.mount();
 
   var n;
   for (n = 0; n < tabs.length; n++) {

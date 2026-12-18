@@ -385,6 +385,14 @@
     });
   }
 
+  function putLock(who, lock) {
+    if (!who || !root.AUStore) return;
+    if (who.profile && root.AUStore.setProfileLock) root.AUStore.setProfileLock(who.id, lock);
+    else if (root.AUStore.setAvatarLock) root.AUStore.setAvatarLock(who.id, lock);
+    if (lock) markOpen(who.id);
+    else forget(who.id);
+  }
+
   function saveLock(avatar, pin, credentialId, scan) {
     var salt = bytesToB64(randomBytes(16));
     var lock = {
@@ -394,8 +402,7 @@
       pinHash: pinHash(pin, salt),
       scan: scan !== false
     };
-    root.AUStore.setAvatarLock(avatar.id, lock);
-    markOpen(avatar.id);
+    putLock(avatar, lock);
     return lock;
   }
 
@@ -430,8 +437,7 @@
               off.textContent = "Sure?";
               return;
             }
-            root.AUStore.setAvatarLock(current.id, null);
-            forget(current.id);
+            putLock(current, null);
             finish();
           });
           box.body.appendChild(off);

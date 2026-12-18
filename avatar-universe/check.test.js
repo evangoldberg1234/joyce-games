@@ -92,4 +92,37 @@ assert.ok(faceSrc.indexOf("XMLHttpRequest") === -1);
 assert.ok(arcade.indexOf("JoyceBrainBreaks.levelEnd") !== -1);
 assert.ok(arcade.indexOf("won: !!won") !== -1);
 
+var migrated = store.normalizeBook({
+  avatars: [{ id: "a1", name: "Ada" }],
+  houses: [{ id: "h1", name: "Den" }],
+  planets: [],
+  games: []
+});
+assert.strictEqual(migrated.profiles.length, 1);
+assert.strictEqual(migrated.profiles[0].name, "Joyce");
+assert.strictEqual(migrated.profiles[0].avatars[0].name, "Ada");
+assert.strictEqual(migrated.activeId, "profile-joyce");
+assert.ok(catalog.byId(catalog.presets, "preset-star"));
+
+var joyceCount = store.profile().avatars.length;
+var friend = store.createProfile({
+  name: "Mimi",
+  bio: "Likes moons",
+  badge: "moon",
+  theme: "ocean",
+  portrait: "preset-moon"
+});
+assert.strictEqual(friend.name, "Mimi");
+assert.strictEqual(friend.avatars.length, 0);
+assert.strictEqual(store.stats(friend).houses, 0);
+assert.strictEqual(store.profile().id, friend.id);
+store.switchProfile("profile-joyce");
+assert.strictEqual(store.profile().name, "Joyce");
+assert.strictEqual(store.profile().avatars.length, joyceCount);
+store.switchProfile(friend.id);
+assert.ok(store.removeProfile(friend.id));
+assert.strictEqual(store.profile().name, "Joyce");
+assert.strictEqual(store.profile().avatars.length, joyceCount);
+assert.ok(!store.removeProfile("profile-joyce"));
+
 console.log("avatar universe checks ok");

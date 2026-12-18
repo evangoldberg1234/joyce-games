@@ -930,6 +930,13 @@
       if (round && round.pointerUp) round.pointerUp(pointOf(event));
     });
     window.addEventListener("resize", function () { if (running) resize(); });
+    if (store.onSwitch) {
+      store.onSwitch(function () {
+        draft = null;
+        deleteArmed = false;
+        if (round) leavePlay();
+      });
+    }
     store.subscribe(function () { if (view && !running) paint(); });
     paint();
   }

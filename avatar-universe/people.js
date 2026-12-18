@@ -160,6 +160,12 @@
       deleteArmed = false;
       paint();
     });
+    if (store.onSwitch) {
+      store.onSwitch(function () {
+        draft = null;
+        deleteArmed = false;
+      });
+    }
     store.subscribe(function () { if (view) paint(); });
     paint();
   }

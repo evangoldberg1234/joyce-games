@@ -165,6 +165,27 @@
       { id: 12, label: "12" },
       { id: 16, label: "16" }
     ],
+    presets: [
+      { id: "preset-star", label: "Star", skin: "peach", hair: "long", hairColor: "violet", eyes: "starry", outfit: "cape", outfitColor: "gold", hat: "crown", pet: "star" },
+      { id: "preset-pilot", label: "Pilot", skin: "amber", hair: "short", hairColor: "aqua", eyes: "cool", outfit: "spacesuit", outfitColor: "aqua", hat: "antenna", pet: "dragon" },
+      { id: "preset-flower", label: "Flower", skin: "rose", hair: "puffs", hairColor: "pink", eyes: "happy", outfit: "dress", outfitColor: "pink", hat: "flower", pet: "bunny" },
+      { id: "preset-bear", label: "Bear", skin: "bronze", hair: "curly", hairColor: "brown", eyes: "sleepy", outfit: "hoodie", outfitColor: "orange", hat: "none", pet: "dog" },
+      { id: "preset-moon", label: "Moon", skin: "mint", hair: "bun", hairColor: "snow", eyes: "wow", outfit: "jumpsuit", outfitColor: "purple", hat: "phones", pet: "owl" }
+    ],
+    badges: [
+      { id: "star", label: "Star" },
+      { id: "heart", label: "Heart" },
+      { id: "rocket", label: "Rocket" },
+      { id: "moon", label: "Moon" },
+      { id: "flower", label: "Flower" }
+    ],
+    themes: [
+      { id: "violet", label: "Violet", color: "#7b4bff", ink: "#ffffff" },
+      { id: "ocean", label: "Ocean", color: "#2f7de1", ink: "#ffffff" },
+      { id: "rose", label: "Rose", color: "#ff5d8f", ink: "#24185c" },
+      { id: "leaf", label: "Leaf", color: "#2f9e57", ink: "#ffffff" },
+      { id: "gold", label: "Gold", color: "#f0b429", ink: "#24185c" }
+    ],
     blankAvatar: function () {
       return {
         id: "",

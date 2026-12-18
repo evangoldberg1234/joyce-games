@@ -2,7 +2,9 @@
 (function (root) {
   var KEY = "joyce-avatar-universe";
   var listeners = [];
+  var switchers = [];
   var memory = null;
+  var book = null;
 
   function catalog() {
     if (root.AUCatalog) return root.AUCatalog;
@@ -170,6 +172,75 @@
     };
   }
 
+  function cleanText(value, max, fallback) {
+    var text = String(value == null ? "" : value).replace(/^\s+|\s+$/g, "");
+    if (!text) text = fallback || "";
+    if (text.length > max) text = text.slice(0, max);
+    return text;
+  }
+
+  function normalizeProfile(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var bag = normalize(raw);
+    var profile = {
+      id: raw.id || "profile-joyce",
+      name: cleanText(raw.name, 18, "Joyce"),
+      bio: cleanText(raw.bio, 48, ""),
+      badge: raw.badge || "star",
+      theme: raw.theme || "violet",
+      portrait: raw.portrait || ((bag.avatars[0] && bag.avatars[0].id) || "preset-star"),
+      avatars: bag.avatars,
+      houses: bag.houses,
+      planets: bag.planets,
+      games: bag.games
+    };
+    if (raw.lock && raw.lock.on && raw.lock.pinHash) profile.lock = raw.lock;
+    return profile;
+  }
+
+  function seedBook() {
+    var profile = normalizeProfile(seed());
+    profile.id = "profile-joyce";
+    profile.name = "Joyce";
+    profile.bio = "Makes worlds";
+    profile.badge = "star";
+    profile.theme = "violet";
+    profile.portrait = "seed-luna";
+    return { activeId: profile.id, profiles: [profile] };
+  }
+
+  function normalizeBook(raw) {
+    var i;
+    if (raw && Array.isArray(raw.profiles)) {
+      var profiles = [];
+      for (i = 0; i < raw.profiles.length; i++) {
+        var profile = normalizeProfile(raw.profiles[i]);
+        if (profile && profile.id) profiles.push(profile);
+      }
+      if (!profiles.length) return seedBook();
+      var active = raw.activeId;
+      var found = false;
+      for (i = 0; i < profiles.length; i++) if (profiles[i].id === active) found = true;
+      return { activeId: found ? active : profiles[0].id, profiles: profiles };
+    }
+    if (raw && (Array.isArray(raw.avatars) || Array.isArray(raw.houses) || Array.isArray(raw.planets) || Array.isArray(raw.games))) {
+      var migrated = normalizeProfile({
+        id: "profile-joyce",
+        name: "Joyce",
+        bio: "Makes worlds",
+        badge: "star",
+        theme: "violet",
+        portrait: (raw.avatars && raw.avatars[0] && raw.avatars[0].id) || "preset-star",
+        avatars: raw.avatars,
+        houses: raw.houses,
+        planets: raw.planets,
+        games: raw.games
+      });
+      return { activeId: migrated.id, profiles: [migrated] };
+    }
+    return seedBook();
+  }
+
   function read() {
     try {
       if (typeof localStorage === "undefined") return null;
@@ -179,28 +250,35 @@
     }
   }
 
-  function write(data) {
-    memory = data;
+  function activeProfile() {
+    var i;
+    for (i = 0; i < book.profiles.length; i++) {
+      if (book.profiles[i].id === book.activeId) return book.profiles[i];
+    }
+    book.activeId = book.profiles[0].id;
+    return book.profiles[0];
+  }
+
+  function saveBook() {
     try {
       if (typeof localStorage === "undefined") return;
-      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(KEY, JSON.stringify(book));
     } catch (err) { /* keep the in-memory copy */ }
   }
 
   function load() {
-    if (memory) return memory;
+    if (book) return memory;
     var raw = read();
-    if (!raw) {
-      memory = seed();
-      write(memory);
-      return memory;
+    if (!raw) book = seedBook();
+    else {
+      try {
+        book = normalizeBook(JSON.parse(raw));
+      } catch (err) {
+        book = seedBook();
+      }
     }
-    try {
-      memory = normalize(JSON.parse(raw));
-    } catch (err) {
-      memory = seed();
-      write(memory);
-    }
+    memory = activeProfile();
+    saveBook();
     return memory;
   }
 
@@ -209,9 +287,86 @@
     for (i = 0; i < listeners.length; i++) listeners[i](memory);
   }
 
+  function tellSwitch() {
+    var i;
+    for (i = 0; i < switchers.length; i++) switchers[i](memory);
+  }
+
   function persist() {
-    write(memory);
+    saveBook();
     emit();
+  }
+
+  function switchProfile(id) {
+    var next = find(book.profiles, id);
+    if (!next) return null;
+    book.activeId = next.id;
+    memory = next;
+    tellSwitch();
+    persist();
+    return memory;
+  }
+
+  function createProfile(fields) {
+    fields = fields || {};
+    var profile = normalizeProfile({
+      id: uid("profile"),
+      name: fields.name || "Friend",
+      bio: fields.bio || "",
+      badge: fields.badge || "heart",
+      theme: fields.theme || "rose",
+      portrait: fields.portrait || "preset-star",
+      avatars: [],
+      houses: [],
+      planets: [],
+      games: []
+    });
+    book.profiles.push(profile);
+    return switchProfile(profile.id);
+  }
+
+  function updateProfile(fields) {
+    fields = fields || {};
+    memory.name = cleanText(fields.name, 18, memory.name || "Friend");
+    memory.bio = cleanText(fields.bio, 48, "");
+    if (fields.badge) memory.badge = fields.badge;
+    if (fields.theme) memory.theme = fields.theme;
+    if (fields.portrait) memory.portrait = fields.portrait;
+    persist();
+    return memory;
+  }
+
+  function removeProfile(id) {
+    if (!book || book.profiles.length < 2) return false;
+    var wasActive = book.activeId === id;
+    book.profiles = dropId(book.profiles, id);
+    if (!book.profiles.length) return false;
+    if (wasActive) {
+      book.activeId = book.profiles[0].id;
+      memory = book.profiles[0];
+      tellSwitch();
+    }
+    persist();
+    return true;
+  }
+
+  function setProfileLock(id, lock) {
+    var item = find(book.profiles, id);
+    if (!item) return null;
+    if (lock) item.lock = clone(lock);
+    else delete item.lock;
+    persist();
+    return item;
+  }
+
+  function profileStats(profile) {
+    profile = profile || memory;
+    return {
+      avatars: (profile.avatars || []).length,
+      houses: (profile.houses || []).length,
+      planets: (profile.planets || []).length,
+      games: (profile.games || []).length
+    };
   }
 
   function uid(prefix) {
@@ -352,6 +507,16 @@
     clone: clone,
     data: function () { return memory; },
     subscribe: function (fn) { listeners.push(fn); },
+    onSwitch: function (fn) { switchers.push(fn); },
+    normalizeBook: normalizeBook,
+    profile: function () { return memory; },
+    profiles: function () { return book.profiles.slice(); },
+    switchProfile: switchProfile,
+    createProfile: createProfile,
+    updateProfile: updateProfile,
+    removeProfile: removeProfile,
+    setProfileLock: setProfileLock,
+    stats: profileStats,
     saveAvatar: saveAvatar,
     setAvatarLock: setAvatarLock,
     removeAvatar: removeAvatar,
