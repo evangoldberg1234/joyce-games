@@ -108,6 +108,52 @@
   color: var(--quest-ink);
 }
 
+/* Word problems run to several sentences. On a cover screen the prompt
+   and all four choices still have to fit without scrolling the card. */
+.q-prompt.q-long {
+  font-size: 24px;
+}
+
+@media (max-width: 520px) {
+  .q-prompt {
+    margin-bottom: 10px;
+    font-size: 24px;
+  }
+
+  .q-prompt.q-long {
+    font-size: 20px;
+    line-height: 1.3;
+  }
+
+  .q-choices {
+    gap: 10px;
+  }
+
+  .q-choice {
+    min-height: 52px;
+    padding: 10px 14px;
+    font-size: 20px;
+  }
+
+  .q-choices.q-short {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .q-choices.q-short .q-choice {
+    padding: 12px;
+  }
+
+  .q-choices.q-wordy {
+    gap: 10px;
+  }
+
+  .q-choices.q-wordy .q-choice {
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: 18px;
+  }
+}
+
 .q-choice.right {
   background: #d9f5d0;
 }
@@ -128,6 +174,18 @@
   font-family: "New Peninim MT", "Arial Hebrew", "David", "Times New Roman", "Ezra SIL", serif;
   font-size: 34px;
   line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+  .q-prompt.q-he {
+    font-size: 26px;
+    line-height: 1.4;
+  }
+
+  .q-choice.q-he {
+    font-size: 28px;
+    line-height: 1.35;
+  }
 }
 
 .q-ru {

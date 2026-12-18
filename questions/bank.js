@@ -13,9 +13,10 @@
     { id: "parsha", title: "Parsha", emoji: "📜", about: "Torah stories and holidays." }
   ];
 
-  /* Distinct prompts specFor can build at each level. Every level is
-     larger than 9, so the practice window stays at 8. */
-  var MATH_POOL = { 1: 20, 2: 20, 3: 45, 4: 54, 5: 106, 6: 64, 7: 377, 8: 30, 9: 92, 10: 120 };
+  /* A floor on the distinct prompts math.js builds at each level.
+     validate.js samples every level and fails if one comes in under it.
+     Every level is far larger than 9, so the practice window stays at 8. */
+  var MATH_POOL = { 1: 1000, 2: 1000, 3: 1000, 4: 1000, 5: 1000, 6: 1000, 7: 1000, 8: 1000, 9: 1000, 10: 1000 };
 
   function lists() {
     return {
