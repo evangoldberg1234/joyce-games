@@ -623,6 +623,14 @@
     var dt = Math.min(0.033, (now - round.last) / 1000);
     round.last = now;
     round.step(dt);
+    if (round.kind !== "star" && round.hopV) {
+      round.hop = (round.hop || 0) + round.hopV * dt;
+      round.hopV -= 18 * dt;
+      if (round.hop <= 0) {
+        round.hop = 0;
+        round.hopV = 0;
+      }
+    }
     if (window.AU3D && play.gl) {
       play.gl.setBuilder(function () {
         return AU3D.playNodes(round, store.avatar(draft.avatarId));
@@ -692,9 +700,9 @@
         if ((event.key === "ArrowUp" || event.key === "w" || event.key === "W") && round.kind === "star") jumpQueued = true;
         return;
       }
-      if (event.key === " ") {
+        if (event.key === " " || event.code === "Space") {
         event.preventDefault();
-        if (round.kind === "star") jumpQueued = true;
+        requestJump();
       }
     });
     window.addEventListener("keyup", function (event) {
@@ -748,6 +756,7 @@
       arm(left, -1, 0);
       arm(right, 1, 0);
       play.pad.appendChild(grid);
+      play.pad.appendChild(jumpBar());
       return;
     }
     var leftBtn = keyBtn("Left", "Left");
@@ -756,15 +765,22 @@
     holdButton(rightBtn, function () { keys.right = true; }, function () { keys.right = false; });
     play.pad.appendChild(leftBtn);
     play.pad.appendChild(rightBtn);
-    if (kind === "star") {
-      var jump = keyBtn("Jump", "Jump");
-      jump.className += " au-jump";
-      jump.addEventListener("pointerdown", function (event) {
-        event.preventDefault();
-        jumpQueued = true;
-      });
-      play.pad.appendChild(jump);
-    }
+    play.pad.appendChild(jumpBar());
+  }
+
+  function requestJump() {
+    if (!round || round.over) return;
+    if (round.kind === "star") jumpQueued = true;
+    else if (!(round.hop > 0) && !round.hopV) round.hopV = 6.2;
+  }
+
+  function jumpBar() {
+    var jump = ui.btn("au-btn au-jumpbar", "SPACE / JUMP");
+    jump.addEventListener("pointerdown", function (event) {
+      event.preventDefault();
+      requestJump();
+    });
+    return jump;
   }
 
   function pointOf(event) {
@@ -786,6 +802,7 @@
     if (window.AU3D && !play.gl) {
       play.canvas.style.display = "none";
       play.gl = AU3D.attach(play.canvas.parentNode, { walk: false, before: play.pad });
+      play.gl.onJump = requestJump;
     }
     play.hint.textContent = cat.byId(cat.templates, draft.template).hint;
     buildPad(draft.template === "maze" ? "maze" : draft.template === "sky" ? "sky" : "star");

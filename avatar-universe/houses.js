@@ -46,17 +46,27 @@
         spin: true,
         block: function (x, z) { return AU3D.blocked(x, z, draft); }
       });
-      view.gl.walking = false;
-      var joy = view.frame.querySelector(".au-joy");
-      if (joy) joy.hidden = true;
+      view.gl.setWalking(false);
+      view.gl.surfaces = function () {
+        var tops = { bed: 0.36, couch: 0.44, table: 0.46, chair: 0.32, petbed: 0.13 };
+        var found = [];
+        var items = draft.items || [];
+        var n;
+        for (n = 0; n < items.length; n++) {
+          var height = tops[items[n].kind];
+          if (!height) continue;
+          var spot = AU3D.cellCenter(items[n].c, items[n].r);
+          found.push({ x: spot.x, z: spot.z, hw: 1.15, hd: 0.75, top: height });
+        }
+        return found;
+      };
       var walkBtn = document.createElement("button");
       walkBtn.type = "button";
       walkBtn.className = "au-btn";
       walkBtn.textContent = "Walk";
       walkBtn.addEventListener("click", function () {
         var on = !view.gl.walking;
-        view.gl.walking = on;
-        if (joy) joy.hidden = !on;
+        view.gl.setWalking(on);
         walkBtn.textContent = on ? "Stop walk" : "Walk";
         walkBtn.className = "au-btn" + (on ? " au-btn-main" : "");
       });

@@ -229,7 +229,7 @@
     return { mesh: mesh, x: x, y: y, z: z, sx: sx, sy: sy, sz: sz, ry: ry || 0, color: color };
   }
 
-  function avatarNodes(av, x, z, ry) {
+  function avatarNodes(av, x, z, ry, hop) {
     var cat = root.AUCatalog || {};
     av = av || {};
     var skin = catColor(cat.skins, av.skin, "#fdc9a3");
@@ -251,7 +251,15 @@
       nodes.push(node("sphere", x + 0.45, 0.22, z + 0.15, 0.28, 0.22, 0.28, [0.96, 0.64, 0.38], 0));
     }
     nodes.push(node("cyl", x, 0.03, z, 0.5, 0.04, 0.5, [0.15, 0.1, 0.28], 0));
+    if (hop) {
+      var hi;
+      for (hi = 0; hi < nodes.length - 1; hi++) nodes[hi].y += hop;
+    }
     return nodes;
+  }
+
+  function standTops() {
+    return { bed: 0.36, couch: 0.44, table: 0.46, chair: 0.32, petbed: 0.13 };
   }
 
   var HOUSE = { cols: 4, rows: 3, x0: -3, z0: -2.25, cw: 1.5, cd: 1.5 };
@@ -339,7 +347,7 @@
     }
     var lead = guests[0] || (avatars && avatars[0]) || {};
     var pose = walker || { x: 0, z: 1.3, ry: Math.PI };
-    var body = avatarNodes(lead, pose.x, pose.z, pose.ry);
+    var body = avatarNodes(lead, pose.x, pose.z, pose.ry, pose.y || 0);
     for (i = 0; i < body.length; i++) nodes.push(body[i]);
     for (i = 1; i < guests.length && i < 4; i++) {
       var extra = avatarNodes(guests[i], -2 + i * 1.3, -1.5, 0.2);
@@ -423,7 +431,7 @@
       var p;
       for (p = 0; p < (avatars || []).length; p++) if (avatars[p].id === planet.people[0].id) lead = avatars[p];
     }
-    var walkBody = avatarNodes(lead, pose.x, pose.z, pose.ry);
+    var walkBody = avatarNodes(lead, pose.x, pose.z, pose.ry, pose.y || 0);
     var w;
     for (w = 0; w < walkBody.length; w++) nodes.push(walkBody[w]);
     var hs = planet.houses || [];
@@ -508,7 +516,7 @@
     var h;
     for (h = 0; h < hero.length; h++) {
       hero[h].x += ax;
-      hero[h].y += ay;
+      hero[h].y += ay + (kind === "star" ? 0 : (round.hop || 0));
       nodes.push(hero[h]);
     }
     return { nodes: nodes, target: [ax, 1.1 + ay, 0.4], dist: 6.2, yaw: 0.2, pitch: 0.72, clear: [0.55, 0.78, 1], follow: { x: ax, y: 1 + ay, z: 0.2 } };
@@ -581,7 +589,7 @@
     var view = {
       canvas: canvas,
       bar: bar,
-      walker: { x: 0, z: opts.walk ? 1.2 : 0, ry: Math.PI },
+      walker: { x: 0, z: opts.walk ? 1.2 : 0, ry: Math.PI, y: 0, vy: 0, on: true },
       mode: "look",
       walking: !!opts.walk,
       onFloor: null,
@@ -606,6 +614,8 @@
       view.tick = function () {};
       view.setBuilder = function (fn) { view.builder = fn; };
       view.setMode = function (mode) { view.mode = mode; };
+      view.jump = function () { if (view.onJump) view.onJump(); };
+      view.setWalking = function (on) { view.walking = !!on; };
       view.resize = function () {};
       return view;
     }
@@ -741,6 +751,39 @@
           }
           view.walker.ry = Math.atan2(rx * ix + fx * -iz, rz * ix + fz * -iz);
         }
+        if (view.jumpQueued && view.walker.on) {
+          view.walker.vy = 6.4;
+          view.walker.on = false;
+        }
+        view.jumpQueued = false;
+        view.walker.vy -= 18 * dt;
+        var prevY = view.walker.y;
+        var nextY = prevY + view.walker.vy * dt;
+        var land = null;
+        if (view.walker.vy <= 0 && prevY >= -0.02 && nextY <= 0) land = 0;
+        var tops = view.surfaces ? view.surfaces() : [];
+        var ti;
+        for (ti = 0; ti < tops.length; ti++) {
+          var top = tops[ti];
+          if (Math.abs(view.walker.x - top.x) > top.hw * 0.5 + 0.2) continue;
+          if (Math.abs(view.walker.z - top.z) > top.hd * 0.5 + 0.2) continue;
+          if (view.walker.vy <= 0 && prevY >= top.top - 0.08 && nextY <= top.top) {
+            if (land == null || top.top > land) land = top.top;
+          }
+        }
+        if (land != null) {
+          view.walker.y = land;
+          view.walker.vy = 0;
+          view.walker.on = true;
+        } else {
+          view.walker.y = nextY;
+          view.walker.on = false;
+          if (view.walker.y < 0) {
+            view.walker.y = 0;
+            view.walker.vy = 0;
+            view.walker.on = true;
+          }
+        }
       }
       var scene = view.builder() || { nodes: [] };
       if (!defaults) {
@@ -786,6 +829,27 @@
     if (opts.spin) {
       camBtn("Spin", function () { if (view.onSpin) view.onSpin(); });
     }
+    var jumpBtn = document.createElement("button");
+    jumpBtn.type = "button";
+    jumpBtn.className = "au-btn au-jumpbar";
+    jumpBtn.textContent = "SPACE / JUMP";
+    jumpBtn.addEventListener("pointerdown", function (event) {
+      event.preventDefault();
+      view.jump();
+    });
+    bar.appendChild(jumpBtn);
+    if (!opts.alwaysJump) jumpBtn.hidden = !view.walking;
+    view.jumpBtn = jumpBtn;
+    view.jump = function () {
+      if (view.onJump) view.onJump();
+      if (!view.walking) return;
+      view.jumpQueued = true;
+    };
+    view.setWalking = function (on) {
+      view.walking = !!on;
+      if (joy) joy.hidden = !on;
+      if (jumpBtn && !opts.alwaysJump) jumpBtn.hidden = !on;
+    };
 
     var pointers = {};
     var orbit = null;
@@ -879,6 +943,19 @@
     if (event.target && (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA")) return;
     var map = { ArrowUp: "f", KeyW: "f", w: "f", W: "f", ArrowDown: "b", KeyS: "b", s: "b", S: "b", ArrowLeft: "l", KeyA: "l", a: "l", A: "l", ArrowRight: "r", KeyD: "r", d: "r", D: "r" };
     var which = map[event.key] || map[event.code];
+    if (event.key === " " || event.code === "Space") {
+      var jumping = false;
+      var j;
+      for (j = 0; j < views.length; j++) {
+        var candidate = views[j];
+        if (!candidate.alive || !candidate.canvas.offsetParent) continue;
+        if (!candidate.walking && !candidate.onJump) continue;
+        event.preventDefault();
+        candidate.jump();
+        jumping = true;
+      }
+      if (jumping) return;
+    }
     if (!which) return;
     var walking = false;
     var i;

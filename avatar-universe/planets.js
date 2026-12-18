@@ -203,17 +203,29 @@
       if (marks) marks.style.display = "none";
       view.surface = false;
       view.gl = AU3D.attach(view.frame, { walk: true });
-      view.gl.walking = false;
-      var joy = view.frame.querySelector(".au-joy");
-      if (joy) joy.hidden = true;
+      view.gl.setWalking(false);
+      view.gl.surfaces = function () {
+        var found = [];
+        var hs = draft.houses || [];
+        var n;
+        for (n = 0; n < hs.length; n++) {
+          found.push({
+            x: ((Number(hs[n].t) || 0) - 0.5) * 8,
+            z: -2,
+            hw: 1.3,
+            hd: 1.05,
+            top: 0.77
+          });
+        }
+        return found;
+      };
       var walkBtn = document.createElement("button");
       walkBtn.type = "button";
       walkBtn.className = "au-btn";
       walkBtn.textContent = "Walk";
       walkBtn.addEventListener("click", function () {
         view.surface = !view.surface;
-        view.gl.walking = view.surface;
-        if (joy) joy.hidden = !view.surface;
+        view.gl.setWalking(view.surface);
         walkBtn.textContent = view.surface ? "Orbit" : "Walk";
         walkBtn.className = "au-btn" + (view.surface ? " au-btn-main" : "");
       });

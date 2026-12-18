@@ -470,6 +470,20 @@ body.game.universe > .app {
   font-size: 15px;
 }
 
+.au-jumpbar {
+  flex: 1 0 100%;
+  min-height: 52px;
+  background: #ffe14a;
+}
+
+.au-pad {
+  flex-wrap: wrap;
+}
+
+.au-jumpbar[hidden] {
+  display: none !important;
+}
+
 .au-joy {
   position: absolute;
   left: 8px;

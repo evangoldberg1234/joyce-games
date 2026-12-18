@@ -91,6 +91,11 @@ assert.ok(faceSrc.indexOf("JOYCE'S WORLD") !== -1);
 assert.ok(faceSrc.indexOf("fetch(") === -1);
 assert.ok(faceSrc.indexOf("XMLHttpRequest") === -1);
 assert.ok(arcade.indexOf("JoyceBrainBreaks.levelEnd") !== -1);
+assert.ok(arcade.indexOf("SPACE / JUMP") !== -1);
+assert.ok(arcade.indexOf("event.preventDefault()") !== -1);
+var world = fs.readFileSync(path.join(__dirname, "world3d.js"), "utf8");
+assert.ok(world.indexOf("SPACE / JUMP") !== -1);
+assert.ok(world.indexOf("event.preventDefault()") !== -1);
 assert.ok(arcade.indexOf("won: !!won") !== -1);
 
 var migrated = store.normalizeBook({
