@@ -57,6 +57,7 @@
     var prompt = document.createElement("p");
     prompt.className = "q-prompt";
     prompt.textContent = question.prompt;
+    if (question.prompt.length > 70) prompt.classList.add("q-long");
     decorate(prompt, question.prompt);
     parent.appendChild(prompt);
 
@@ -77,6 +78,8 @@
 
     var choices = document.createElement("div");
     choices.className = "q-choices";
+    if (question.choices.join("").length > 80) choices.classList.add("q-wordy");
+    if (question.choices.every(function (c) { return String(c).length <= (hasCyrillic(c) ? 6 : 8); })) choices.classList.add("q-short");
     shuffle(question.choices).forEach(function (choice) {
       var button = document.createElement("button");
       button.type = "button";
