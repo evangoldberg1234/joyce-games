@@ -130,6 +130,15 @@ assert.ok(store.removeProfile(friend.id));
 assert.strictEqual(store.profile().name, "Joyce");
 assert.strictEqual(store.profile().avatars.length, joyceCount);
 assert.ok(!store.removeProfile("profile-joyce"));
+assert.strictEqual(store.pretendDigits("call 555-0199 now"), "5550");
+assert.strictEqual(store.pretendDigits("12"), "");
+assert.strictEqual(store.formatWorldNumber("101"), "WORLD-101");
+assert.ok(/^WORLD-\d{3,4}$/.test(store.formatWorldNumber(store.profile().worldNumber)));
+var phoneSrc = fs.readFileSync(path.join(__dirname, "phone.js"), "utf8");
+assert.ok(phoneSrc.indexOf("tel:") === -1);
+assert.ok(phoneSrc.indexOf("facetime:") === -1);
+assert.ok(phoneSrc.indexOf("fetch(") === -1);
+assert.ok(phoneSrc.indexOf("AudioContext") !== -1);
 
 var wide = selfie.squareCrop(400, 300);
 assert.strictEqual(wide.side, 300);

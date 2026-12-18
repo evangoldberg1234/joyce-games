@@ -128,6 +128,7 @@
     var copy = ui.el("div", "au-profile-copy");
     copy.appendChild(ui.el("h3", "au-profile-name", profile.name));
     copy.appendChild(ui.el("p", "au-profile-bio", profile.bio || "No tagline yet"));
+    copy.appendChild(ui.el("p", "au-profile-line", "Pretend " + store.formatWorldNumber(profile.worldNumber)));
     var pill = ui.el("p", "au-profile-pill", badge.label);
     pill.style.background = theme.color;
     pill.style.color = theme.ink;
@@ -159,10 +160,20 @@
         AUFace.settings(who).then(paint);
       });
       node.appendChild(face);
+      var call = ui.btn("au-btn", "Call");
+      call.addEventListener("click", function () {
+        if (window.AUPhone) AUPhone.call(store.profile());
+      });
+      node.appendChild(call);
     } else {
       var use = ui.btn("au-btn", "Switch to " + profile.name);
       use.addEventListener("click", function () { choose(profile); });
+      var callOther = ui.btn("au-btn", "Call");
+      callOther.addEventListener("click", function () {
+        if (window.AUPhone) AUPhone.call(profile);
+      });
       node.appendChild(use);
+      node.appendChild(callOther);
     }
     return node;
   }
@@ -176,6 +187,11 @@
     body.appendChild(ui.el("p", "au-modal-copy", "Each profile keeps its own people, houses, planets, and games on this iPad."));
     var i;
     for (i = 0; i < all.length; i++) body.appendChild(card(all[i], all[i].id === active.id));
+    var phone = ui.btn("au-btn", "World Phone");
+    phone.addEventListener("click", function () {
+      if (window.AUPhone) AUPhone.open();
+    });
+    body.appendChild(phone);
     var edit = ui.btn("au-btn au-btn-main", "Edit");
     var fresh = ui.btn("au-btn", "New");
     var close = ui.btn("au-btn", "Close");
@@ -286,6 +302,17 @@
     body.appendChild(preview);
     body.appendChild(name);
     body.appendChild(bio);
+    var worldNum = ui.el("input", "au-name");
+    worldNum.type = "text";
+    worldNum.inputMode = "numeric";
+    worldNum.maxLength = 4;
+    worldNum.placeholder = "101";
+    worldNum.setAttribute("aria-label", "Pretend World Number, not a real phone");
+    worldNum.autocomplete = "off";
+    worldNum.value = editingNew ? "" : (current.worldNumber || "");
+    body.appendChild(ui.el("p", "au-profile-kicker", "Pretend number"));
+    body.appendChild(worldNum);
+    body.appendChild(ui.el("p", "au-profile-kicker", "Not a real phone. Digits only, shown as WORLD-101."));
     var selfieTools = ui.el("div", "au-actions au-selfie-tools");
     function paintSelfieTools() {
       ui.clear(selfieTools);
@@ -332,7 +359,8 @@
         badge: chosen.badge,
         theme: chosen.theme,
         portrait: chosen.portrait,
-        selfie: chosen.selfie || ""
+        selfie: chosen.selfie || "",
+        worldNumber: worldNum.value
       };
       if (editingNew) store.createProfile(fields);
       else store.updateProfile(fields);

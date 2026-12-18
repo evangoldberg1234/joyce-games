@@ -193,13 +193,50 @@
       avatars: bag.avatars,
       houses: bag.houses,
       planets: bag.planets,
-      games: bag.games
+      games: bag.games,
+      worldNumber: pretendDigits(raw.worldNumber)
     };
     if (profile.portrait === "selfie" && !profile.selfie) {
       profile.portrait = (bag.avatars[0] && bag.avatars[0].id) || "preset-star";
     }
     if (raw.lock && raw.lock.on && raw.lock.pinHash) profile.lock = raw.lock;
     return profile;
+  }
+
+  function pretendDigits(value) {
+    var digits = String(value == null ? "" : value).replace(/\D/g, "");
+    if (digits.length > 4) digits = digits.slice(0, 4);
+    if (digits.length < 3) return "";
+    return digits;
+  }
+
+  function formatWorldNumber(digits) {
+    return "WORLD-" + pretendDigits(digits);
+  }
+
+  function assignWorldNumbers(profiles) {
+    var taken = {};
+    var i;
+    for (i = 0; i < profiles.length; i++) {
+      if (profiles[i].worldNumber && !taken[profiles[i].worldNumber]) taken[profiles[i].worldNumber] = true;
+      else profiles[i].worldNumber = "";
+    }
+    for (i = 0; i < profiles.length; i++) {
+      if (profiles[i].worldNumber) continue;
+      var n = 101;
+      var s = String(profiles[i].id || "");
+      var h = 0;
+      var c;
+      for (c = 0; c < s.length; c++) h = (h + s.charCodeAt(c) * (c + 3)) % 899;
+      n = 101 + h;
+      var guard = 0;
+      while (taken[String(n)] && guard < 900) {
+        n = n >= 999 ? 101 : n + 1;
+        guard += 1;
+      }
+      profiles[i].worldNumber = String(n);
+      taken[profiles[i].worldNumber] = true;
+    }
   }
 
   function selfieUrl(value) {
@@ -218,6 +255,7 @@
     profile.badge = "star";
     profile.theme = "violet";
     profile.portrait = "seed-luna";
+    assignWorldNumbers([profile]);
     return { activeId: profile.id, profiles: [profile] };
   }
 
@@ -230,6 +268,7 @@
         if (profile && profile.id) profiles.push(profile);
       }
       if (!profiles.length) return seedBook();
+      assignWorldNumbers(profiles);
       var active = raw.activeId;
       var found = false;
       for (i = 0; i < profiles.length; i++) if (profiles[i].id === active) found = true;
@@ -248,6 +287,7 @@
         planets: raw.planets,
         games: raw.games
       });
+      assignWorldNumbers([migrated]);
       return { activeId: migrated.id, profiles: [migrated] };
     }
     return seedBook();
@@ -335,6 +375,7 @@
       games: []
     });
     book.profiles.push(profile);
+    assignWorldNumbers(book.profiles);
     return switchProfile(profile.id);
   }
 
@@ -350,6 +391,15 @@
     }
     if (memory.portrait === "selfie" && !memory.selfie) {
       memory.portrait = (memory.avatars[0] && memory.avatars[0].id) || "preset-star";
+    }
+    if (Object.prototype.hasOwnProperty.call(fields, "worldNumber")) {
+      var digits = pretendDigits(fields.worldNumber);
+      var taken = false;
+      var i;
+      for (i = 0; i < book.profiles.length; i++) {
+        if (book.profiles[i].id !== memory.id && book.profiles[i].worldNumber === digits) taken = true;
+      }
+      if (digits && !taken) memory.worldNumber = digits;
     }
     persist();
     return memory;
@@ -536,6 +586,8 @@
     removeProfile: removeProfile,
     setProfileLock: setProfileLock,
     stats: profileStats,
+    pretendDigits: pretendDigits,
+    formatWorldNumber: formatWorldNumber,
     saveAvatar: saveAvatar,
     setAvatarLock: setAvatarLock,
     removeAvatar: removeAvatar,

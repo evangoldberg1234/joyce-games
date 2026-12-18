@@ -914,10 +914,134 @@ input:focus-visible {
   }
 }
 
+.au-phone-btn {
+  min-height: 48px;
+  padding: 6px 12px;
+}
+
+.au-phone-screen {
+  margin: 0;
+  width: min(440px, 100%);
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 3px solid var(--line);
+  background: #24185c;
+  color: #ffe14a;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.au-phone-row {
+  width: min(440px, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fff;
+  border: 3px solid var(--line);
+}
+
+.au-phone-row .au-profile-name {
+  font-size: 20px;
+}
+
+.au-phone-row .au-btn {
+  flex: 0 0 auto;
+  min-width: 72px;
+}
+
+.au-call {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+  max-height: var(--app-h, 100dvh);
+  padding: 12px;
+  background: linear-gradient(180deg, #2a1868 0%, #7a62e0 100%);
+}
+
+.au-call-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.au-call-art {
+  width: min(42vw, 180px);
+  height: min(42vw, 180px);
+  border-radius: 50%;
+}
+
+.au-call-bubble {
+  margin: 0;
+  max-width: 28rem;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  text-align: center;
+}
+
+.au-call-emotes {
+  width: min(440px, 100%);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.au-call-emotes .au-btn {
+  flex: 1 1 96px;
+  min-height: 48px;
+}
+
+.au-hangup {
+  width: 100%;
+  min-height: 56px;
+  background: #e23b4a;
+  color: #fff;
+}
+
+.au-ringing {
+  animation: au-pulse 1s ease-in-out infinite;
+}
+
+.au-call-art.is-waving {
+  animation: au-wave 0.7s ease-in-out infinite;
+  transform-origin: 50% 80%;
+}
+
+@keyframes au-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes au-wave {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .au-scan-line {
     animation: none;
     top: 45%;
+  }
+
+  .au-ringing,
+  .au-call-art.is-waving {
+    animation: none;
   }
 
   .au-btn:active,
