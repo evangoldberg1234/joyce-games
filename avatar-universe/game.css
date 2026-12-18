@@ -77,10 +77,35 @@ body.universe > .au-tabs {
 }
 
 .au-profile-btn {
-  max-width: 42vw;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 46vw;
+}
+
+.au-profile-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.au-profile-face {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  background: #fff;
+  border: 2px solid #fff;
+}
+
+.au-profile-face img,
+.au-profile-face svg,
+.au-profile-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .au-tab[aria-selected="true"] {
@@ -526,8 +551,12 @@ body.game.universe > .app {
 
 .au-profile-art {
   width: 84px;
-  height: 96px;
+  height: 84px;
   flex: 0 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f4f0ff;
+  border: 3px solid var(--line);
 }
 
 .au-profile-art svg {
@@ -614,6 +643,93 @@ body.game.universe > .app {
 .au-profile-card .au-btn {
   width: 100%;
   flex: 0 0 auto;
+}
+
+.au-selfie-tools {
+  flex-wrap: wrap;
+  width: min(440px, 100%);
+  margin: 0 auto;
+}
+
+.au-selfie-tools .au-btn {
+  flex: 1 1 132px;
+}
+
+.au-cam {
+  position: fixed;
+  inset: 0;
+  z-index: 76;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+  max-height: var(--app-h, 100dvh);
+  padding: 12px;
+  background: linear-gradient(180deg, rgba(36, 24, 92, 0.96), rgba(122, 98, 224, 0.96));
+}
+
+.au-cam-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.au-cam-ring {
+  width: min(72vw, 280px, 46dvh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid #fff;
+  background: #24185c;
+  box-shadow: 0 6px 0 #120a33;
+}
+
+.au-cam-ring video,
+.au-cam-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.au-cam-ring video {
+  transform: scaleX(-1);
+}
+
+.au-cam-note {
+  flex: 0 0 auto;
+  margin: 8px auto;
+  max-width: 34rem;
+  text-align: center;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.au-cam-bar {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  width: min(520px, 100%);
+  margin: 0 auto;
+}
+
+.au-cam-bar .au-btn {
+  flex: 1 1 0;
+  min-height: 52px;
+}
+
+.au-selfie-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
 }
 
 .au-dots {

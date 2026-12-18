@@ -5,6 +5,7 @@ var path = require("path");
 
 var maze = require("./maze.js");
 var face = require("./face.js");
+var selfie = require("./selfie.js");
 var catalog = require("./catalog.js");
 var store = require("./store.js");
 
@@ -124,5 +125,74 @@ assert.ok(store.removeProfile(friend.id));
 assert.strictEqual(store.profile().name, "Joyce");
 assert.strictEqual(store.profile().avatars.length, joyceCount);
 assert.ok(!store.removeProfile("profile-joyce"));
+
+var wide = selfie.squareCrop(400, 300);
+assert.strictEqual(wide.side, 300);
+assert.strictEqual(wide.sx, 50);
+assert.strictEqual(wide.sy, 0);
+var tall = selfie.squareCrop(200, 500);
+assert.strictEqual(tall.side, 200);
+assert.strictEqual(tall.sx, 0);
+assert.strictEqual(tall.sy, 150);
+assert.ok(!selfie.isSelfieUrl("https://example.com/pic.jpg"));
+assert.ok(!selfie.isSelfieUrl("data:image/png;base64,aaaa"));
+
+var jpeg = "data:image/jpeg;base64," + new Array(50).join("a");
+var kept = store.normalizeBook({
+  profiles: [{
+    id: "p-photo",
+    name: "Ada",
+    portrait: "selfie",
+    selfie: jpeg,
+    avatars: [],
+    houses: [],
+    planets: [],
+    games: []
+  }]
+});
+assert.strictEqual(kept.profiles[0].selfie, jpeg);
+assert.strictEqual(kept.profiles[0].portrait, "selfie");
+var remote = store.normalizeBook({
+  profiles: [{
+    id: "p-remote",
+    name: "Bea",
+    portrait: "selfie",
+    selfie: "https://example.com/pic.jpg",
+    avatars: [],
+    houses: [],
+    planets: [],
+    games: []
+  }]
+});
+assert.strictEqual(remote.profiles[0].selfie, "");
+assert.notStrictEqual(remote.profiles[0].portrait, "selfie");
+
+var savedPhoto = store.updateProfile({
+  name: store.profile().name,
+  bio: store.profile().bio,
+  badge: store.profile().badge,
+  theme: store.profile().theme,
+  portrait: "selfie",
+  selfie: jpeg
+});
+assert.strictEqual(savedPhoto.selfie, jpeg);
+assert.strictEqual(savedPhoto.portrait, "selfie");
+var cleared = store.updateProfile({
+  name: savedPhoto.name,
+  bio: savedPhoto.bio,
+  badge: savedPhoto.badge,
+  theme: savedPhoto.theme,
+  portrait: "preset-star",
+  selfie: ""
+});
+assert.strictEqual(cleared.selfie, "");
+assert.strictEqual(cleared.portrait, "preset-star");
+
+var selfieSrc = fs.readFileSync(path.join(__dirname, "selfie.js"), "utf8");
+assert.ok(selfieSrc.indexOf("facingMode: \"user\"") !== -1);
+assert.ok(selfieSrc.indexOf("audio: false") !== -1);
+assert.ok(selfieSrc.indexOf("capture") !== -1);
+assert.ok(selfieSrc.indexOf("fetch(") === -1);
+assert.ok(selfieSrc.indexOf("XMLHttpRequest") === -1);
 
 console.log("avatar universe checks ok");

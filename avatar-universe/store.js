@@ -189,13 +189,25 @@
       badge: raw.badge || "star",
       theme: raw.theme || "violet",
       portrait: raw.portrait || ((bag.avatars[0] && bag.avatars[0].id) || "preset-star"),
+      selfie: selfieUrl(raw.selfie),
       avatars: bag.avatars,
       houses: bag.houses,
       planets: bag.planets,
       games: bag.games
     };
+    if (profile.portrait === "selfie" && !profile.selfie) {
+      profile.portrait = (bag.avatars[0] && bag.avatars[0].id) || "preset-star";
+    }
     if (raw.lock && raw.lock.on && raw.lock.pinHash) profile.lock = raw.lock;
     return profile;
+  }
+
+  function selfieUrl(value) {
+    if (root.AUSelfie && root.AUSelfie.isSelfieUrl) return root.AUSelfie.isSelfieUrl(value) ? value : "";
+    if (typeof value !== "string") return "";
+    if (value.indexOf("data:image/jpeg;base64,") !== 0) return "";
+    if (value.length < 31 || value.length >= 180000) return "";
+    return value;
   }
 
   function seedBook() {
@@ -316,6 +328,7 @@
       badge: fields.badge || "heart",
       theme: fields.theme || "rose",
       portrait: fields.portrait || "preset-star",
+      selfie: fields.selfie || "",
       avatars: [],
       houses: [],
       planets: [],
@@ -332,6 +345,12 @@
     if (fields.badge) memory.badge = fields.badge;
     if (fields.theme) memory.theme = fields.theme;
     if (fields.portrait) memory.portrait = fields.portrait;
+    if (Object.prototype.hasOwnProperty.call(fields, "selfie")) {
+      memory.selfie = selfieUrl(fields.selfie);
+    }
+    if (memory.portrait === "selfie" && !memory.selfie) {
+      memory.portrait = (memory.avatars[0] && memory.avatars[0].id) || "preset-star";
+    }
     persist();
     return memory;
   }

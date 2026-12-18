@@ -38,17 +38,44 @@
     };
   }
 
+  function fillPortrait(node, profile, avatars) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+    if (profile && profile.portrait === "selfie" && profile.selfie) {
+      var img = document.createElement("img");
+      img.className = "au-selfie";
+      img.alt = "";
+      img.src = profile.selfie;
+      node.appendChild(img);
+      return;
+    }
+    node.innerHTML = draw.portraitSvg(profile, avatars || []);
+  }
+
   function paintBtn() {
     if (!btn) return;
     var profile = store.profile();
     var theme = themeOf(profile.theme);
-    btn.textContent = profile.name;
+    var face = btn.querySelector(".au-profile-face");
+    var label = btn.querySelector(".au-profile-label");
+    if (!face || !label) {
+      btn.textContent = "";
+      face = document.createElement("span");
+      face.className = "au-profile-face";
+      face.setAttribute("aria-hidden", "true");
+      label = document.createElement("span");
+      label.className = "au-profile-label";
+      btn.appendChild(face);
+      btn.appendChild(label);
+    }
+    label.textContent = profile.name;
+    fillPortrait(face, profile, profile.avatars);
     btn.style.background = theme.color;
     btn.style.color = theme.ink;
     btn.setAttribute("aria-label", "Profiles, " + profile.name);
   }
 
   function closeSheet() {
+    if (window.AUSelfie) AUSelfie.close();
     if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet);
     sheet = null;
     open = false;
@@ -96,7 +123,7 @@
     node.style.background = isOn ? "#ffffff" : "rgba(255,255,255,0.94)";
     var top = ui.el("div", "au-profile-top");
     var art = ui.el("div", "au-profile-art");
-    art.innerHTML = draw.portraitSvg(profile, profile.avatars);
+    fillPortrait(art, profile, profile.avatars);
     top.appendChild(art);
     var copy = ui.el("div", "au-profile-copy");
     copy.appendChild(ui.el("h3", "au-profile-name", profile.name));
@@ -182,7 +209,8 @@
     var chosen = {
       portrait: current.portrait,
       badge: current.badge,
-      theme: current.theme
+      theme: current.theme,
+      selfie: current.selfie || ""
     };
     ui.clear(body);
     ui.clear(bar);
@@ -203,10 +231,24 @@
     bio.autocomplete = "off";
     bio.value = current.bio || "";
     function paintPreview() {
-      preview.innerHTML = draw.portraitSvg({
+      fillPortrait(preview, {
         portrait: chosen.portrait,
+        selfie: chosen.selfie,
         name: name.value || "Friend"
       }, editingNew ? [] : store.profile().avatars);
+    }
+    function takeSelfie() {
+      if (!window.AUSelfie) return;
+      AUSelfie.open({
+        onDone: function (url) {
+          if (!url) return;
+          chosen.selfie = url;
+          chosen.portrait = "selfie";
+          paintPicks();
+          paintPreview();
+          paintSelfieTools();
+        }
+      });
     }
     var portraits = ui.el("div", "au-row");
     var badgeRow = ui.el("div", "au-row");
@@ -226,6 +268,7 @@
         chosen[group] = id;
         paintPicks();
         paintPreview();
+        if (group === "portrait") paintSelfieTools();
       });
       row.appendChild(pick);
     }
@@ -243,7 +286,33 @@
     body.appendChild(preview);
     body.appendChild(name);
     body.appendChild(bio);
+    var selfieTools = ui.el("div", "au-actions au-selfie-tools");
+    function paintSelfieTools() {
+      ui.clear(selfieTools);
+      var take = ui.btn("au-btn", chosen.selfie ? "Retake selfie" : "Take Selfie");
+      take.addEventListener("click", takeSelfie);
+      selfieTools.appendChild(take);
+      if (!chosen.selfie) return;
+      var use = ui.btn("au-btn" + (chosen.portrait === "selfie" ? " au-btn-main" : ""), "Use selfie");
+      use.addEventListener("click", function () {
+        chosen.portrait = "selfie";
+        paintPicks();
+        paintPreview();
+        paintSelfieTools();
+      });
+      var drop = ui.btn("au-btn au-btn-quiet", "Remove selfie");
+      drop.addEventListener("click", function () {
+        chosen.selfie = "";
+        if (chosen.portrait === "selfie") chosen.portrait = "preset-star";
+        paintPicks();
+        paintPreview();
+        paintSelfieTools();
+      });
+      selfieTools.appendChild(use);
+      selfieTools.appendChild(drop);
+    }
     body.appendChild(ui.el("p", "au-profile-kicker", "Portrait"));
+    body.appendChild(selfieTools);
     body.appendChild(portraits);
     body.appendChild(ui.el("p", "au-profile-kicker", "Badge"));
     body.appendChild(badgeRow);
@@ -251,6 +320,7 @@
     body.appendChild(themeRow);
     paintPicks();
     paintPreview();
+    paintSelfieTools();
     name.addEventListener("input", paintPreview);
 
     var save = ui.btn("au-btn au-btn-main", "Save");
@@ -261,7 +331,8 @@
         bio: bio.value,
         badge: chosen.badge,
         theme: chosen.theme,
-        portrait: chosen.portrait
+        portrait: chosen.portrait,
+        selfie: chosen.selfie || ""
       };
       if (editingNew) store.createProfile(fields);
       else store.updateProfile(fields);
