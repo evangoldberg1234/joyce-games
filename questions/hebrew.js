@@ -124,7 +124,7 @@
     item("h10g", 10, "Read: בְּחַג הַסֻּכּוֹת אֲנַחְנוּ מְנַעְנְעִים אֶת הַלּוּלָב. What do we do on Sukkot?", "We shake the lulav", ["We light candles for eight nights", "We eat only matzah", "We read the Megillah"], "מְנַעְנְעִים אֶת הַלּוּלָב means we shake the lulav.", "בְּחַג הַסֻּכּוֹת אֲנַחְנוּ מְנַעְנְעִים אֶת הַלּוּלָב", "he-IL"),
     item("h10h", 10, "Read: הֶחָתוּל קָטָן מֵהַכֶּלֶב. Which animal is bigger?", "The dog", ["The cat", "They are the same size", "The sentence does not say"], "קָטָן מֵ means smaller than. The cat is smaller than the dog, so the dog is bigger.", "הֶחָתוּל קָטָן מֵהַכֶּלֶב", "he-IL"),
     item("h10i", 10, "What does אֲנִי רוֹצָה לִהְיוֹת רוֹפְאָה mean?", "I want to be a doctor.", ["I want to be a teacher.", "I am a doctor.", "She wants to be a doctor."], "רוֹצָה is want, for a girl, לִהְיוֹת is to be, and רוֹפְאָה is a woman doctor.", "אֲנִי רוֹצָה לִהְיוֹת רוֹפְאָה", "he-IL"),
-    item("h10j", 10, "Read: רָחֵל קָמָה בְּשֶׁבַע, אָכְלָה אֲרוּחַת בֹּקֶר, וְהָלְכָה לְבֵית הַסֵּפֶר. What did Rachel do right after she got up?", "She ate breakfast", ["She went to school", "She went back to sleep", "She ate dinner"], "קָמָה is got up, then אָכְלָה אֲרוּחַת בֹּקֶר, she ate breakfast, then she went to school.", "רָחֵל קָמָה בְּשֶׁבַע, אָכְלָה אֲרוּחַת בֹּקֶר, וְהָלְכָה לְבֵית הַסֵּפֶר", "he-IL")
+    item("h10j", 10, "Read: רָחֵל קָמָה, אָכְלָה אֲרוּחַת בֹּקֶר, וְהָלְכָה לְבֵית הַסֵּפֶר. What did Rachel do right after she got up?", "She ate breakfast", ["She went to school", "She went back to sleep", "She ate dinner"], "קָמָה is got up, then אָכְלָה אֲרוּחַת בֹּקֶר, she ate breakfast, then she went to school.", "רָחֵל קָמָה, אָכְלָה אֲרוּחַת בֹּקֶר, וְהָלְכָה לְבֵית הַסֵּפֶר", "he-IL")
   ];
 
   root.Q_HEBREW = items;
