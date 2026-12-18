@@ -73,7 +73,25 @@
 
   function paint() {
     ensure();
-    view.art.innerHTML = draw.avatarSvg(draft, draft.name || "New person");
+    if (!view.gl && window.AU3D) {
+      view.art.innerHTML = "";
+      view.gl = AU3D.attach(view.frame, { walk: false });
+    }
+    if (view.gl) {
+      view.gl.setBuilder(function () {
+        return {
+          nodes: AU3D.avatarNodes(draft, 0, 0, 0.4),
+          target: [0, 0.9, 0],
+          dist: 2.5,
+          yaw: 0.7,
+          pitch: 0.32,
+          clear: [0.62, 0.78, 1],
+          follow: null
+        };
+      });
+    } else {
+      view.art.innerHTML = draw.avatarSvg(draft, draft.name || "New person");
+    }
     view.hint.textContent = "Pick a look, type a name, then save.";
     view.name.value = draft.name || "";
     ui.fillCats(view.cats, CATS, catId, function (id) {

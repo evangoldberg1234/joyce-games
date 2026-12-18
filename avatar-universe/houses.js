@@ -39,7 +39,85 @@
   }
 
   function paintArt() {
-    view.art.innerHTML = draw.houseSvg(draft, store.data().avatars, draft.name || "New house");
+    if (!view.gl && window.AU3D) {
+      view.art.innerHTML = "";
+      view.gl = AU3D.attach(view.frame, {
+        walk: true,
+        spin: true,
+        block: function (x, z) { return AU3D.blocked(x, z, draft); }
+      });
+      view.gl.walking = false;
+      var joy = view.frame.querySelector(".au-joy");
+      if (joy) joy.hidden = true;
+      var walkBtn = document.createElement("button");
+      walkBtn.type = "button";
+      walkBtn.className = "au-btn";
+      walkBtn.textContent = "Walk";
+      walkBtn.addEventListener("click", function () {
+        var on = !view.gl.walking;
+        view.gl.walking = on;
+        if (joy) joy.hidden = !on;
+        walkBtn.textContent = on ? "Stop walk" : "Walk";
+        walkBtn.className = "au-btn" + (on ? " au-btn-main" : "");
+      });
+      view.gl.bar.appendChild(walkBtn);
+      view.gl.onSpin = function () {
+        if (!selected) return;
+        selected.rot = ((selected.rot || 0) + 1) % 4;
+        deleteArmed = false;
+      };
+      view.gl.onFloor = function (hit, phase) {
+        if (!hit || catId !== "stuff") return;
+        var cell = AU3D.cellOf(hit.x, hit.z);
+        if (!cell) return;
+        var item = itemAt(cell.c, cell.r);
+        if (phase === "down") {
+          drag = { item: item, c: cell.c, r: cell.r, moved: false };
+          if (item) selected = item;
+          return;
+        }
+        if (!drag) return;
+        if (phase === "move" && drag.item && (cell.c !== drag.item.c || cell.r !== drag.item.r) && !itemAt(cell.c, cell.r)) {
+          drag.item.c = cell.c;
+          drag.item.r = cell.r;
+          drag.moved = true;
+          selected = drag.item;
+        }
+        if (phase === "up") {
+          if (!drag.moved && tool === "erase" && item) removeItem(item);
+          else if (!drag.moved && !item && tool && tool !== "erase") {
+            draft.items.push({ kind: tool, c: cell.c, r: cell.r, rot: 0 });
+            selected = draft.items[draft.items.length - 1];
+          } else if (!drag.moved && item) selected = item;
+          drag = null;
+        }
+      };
+      var placeBtn = document.createElement("button");
+      placeBtn.type = "button";
+      placeBtn.className = "au-btn";
+      placeBtn.textContent = "Place";
+      placeBtn.addEventListener("click", function () {
+        var placing = view.gl.mode !== "place";
+        view.gl.setMode(placing ? "place" : "look");
+        placeBtn.textContent = placing ? "Look" : "Place";
+        placeBtn.className = "au-btn" + (placing ? " au-btn-main" : "");
+      });
+      view.gl.bar.appendChild(placeBtn);
+    }
+    if (view.gl) {
+      if (!draft.walk) draft.walk = { x: view.gl.walker.x, z: view.gl.walker.z, ry: view.gl.walker.ry };
+      view.gl.walker.x = draft.walk.x;
+      view.gl.walker.z = draft.walk.z;
+      view.gl.walker.ry = draft.walk.ry || Math.PI;
+      view.gl.setBuilder(function () {
+        draft.walk.x = view.gl.walker.x;
+        draft.walk.z = view.gl.walker.z;
+        draft.walk.ry = view.gl.walker.ry;
+        return AU3D.houseScene(draft, store.data().avatars, view.gl.walker, view.gl.walking);
+      });
+    } else {
+      view.art.innerHTML = draw.houseSvg(draft, store.data().avatars, draft.name || "New house");
+    }
   }
 
   function paintGrid() {
@@ -246,9 +324,9 @@
     if (!draft.items) draft.items = [];
     if (!draft.guests) draft.guests = [];
     paintArt();
-    paintGrid();
+    if (!view.gl) paintGrid();
     view.name.value = draft.name || "";
-    var hint = "Tap a thing, then tap the room. Drag a piece to move it.";
+    var hint = "Drag to look around. Place, then tap the floor. The stick walks.";
     if (catId === "guests") hint = "Tap people to invite them in. Tap again to send them out.";
     if (tool === "erase" && catId === "stuff") hint = "Tap a piece to take it out of the room.";
     view.hint.textContent = hint;

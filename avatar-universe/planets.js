@@ -198,11 +198,55 @@
     if (!draft.houses) draft.houses = [];
     if (!draft.people) draft.people = [];
     var data = store.data();
-    view.art.innerHTML = draw.planetSvg(draft, data.houses, data.avatars, draft.name || "New planet");
-    paintMarks();
+    if (!view.gl && window.AU3D) {
+      view.art.innerHTML = "";
+      if (marks) marks.style.display = "none";
+      view.surface = false;
+      view.gl = AU3D.attach(view.frame, { walk: true });
+      view.gl.walking = false;
+      var joy = view.frame.querySelector(".au-joy");
+      if (joy) joy.hidden = true;
+      var walkBtn = document.createElement("button");
+      walkBtn.type = "button";
+      walkBtn.className = "au-btn";
+      walkBtn.textContent = "Walk";
+      walkBtn.addEventListener("click", function () {
+        view.surface = !view.surface;
+        view.gl.walking = view.surface;
+        if (joy) joy.hidden = !view.surface;
+        walkBtn.textContent = view.surface ? "Orbit" : "Walk";
+        walkBtn.className = "au-btn" + (view.surface ? " au-btn-main" : "");
+      });
+      view.gl.bar.appendChild(walkBtn);
+      var placeBtn = document.createElement("button");
+      placeBtn.type = "button";
+      placeBtn.className = "au-btn";
+      placeBtn.textContent = "Place";
+      placeBtn.addEventListener("click", function () {
+        var placing = view.gl.mode !== "place";
+        view.gl.setMode(placing ? "place" : "look");
+        placeBtn.textContent = placing ? "Look" : "Place";
+        placeBtn.className = "au-btn" + (placing ? " au-btn-main" : "");
+      });
+      view.gl.bar.appendChild(placeBtn);
+      view.gl.onFloor = function (hit, phase) {
+        if (phase !== "up" || !hit || !armed) return;
+        var spot = placed(armed.kind === "house" ? draft.houses : draft.people, armed.id);
+        if (!spot) return;
+        spot.t = Math.max(0, Math.min(1, (hit.x + 4) / 8));
+      };
+    }
+    if (view.gl) {
+      view.gl.setBuilder(function () {
+        return AU3D.planetScene(draft, data.houses, data.avatars, view.surface, view.gl.walker);
+      });
+    } else {
+      view.art.innerHTML = draw.planetSvg(draft, data.houses, data.avatars, draft.name || "New planet");
+      paintMarks();
+    }
     view.name.value = draft.name || "";
-    var hint = "Choose a biome, then set houses and people on the world.";
-    if (catId === "houses" || catId === "people") hint = "Tap a name to place it. Tap again to remove it. Drag to slide it.";
+    var hint = "Drag to spin the planet. Walk to stroll. Tap a house or person, then the ground.";
+    if (catId === "houses" || catId === "people") hint = "Tap a name to put it on the world. Place mode, then tap the ground to slide it.";
     view.hint.textContent = hint;
     ui.fillCats(view.cats, CATS, catId, function (id) {
       catId = id;

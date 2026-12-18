@@ -623,14 +623,20 @@
     var dt = Math.min(0.033, (now - round.last) / 1000);
     round.last = now;
     round.step(dt);
-    var ctx = ctxOf();
-    ctx.clearRect(0, 0, round.vw, round.vh);
-    if (backdrop) ctx.drawImage(backdrop, 0, 0, round.vw, round.vh);
-    else {
-      ctx.fillStyle = "#9eb6ff";
-      ctx.fillRect(0, 0, round.vw, round.vh);
+    if (window.AU3D && play.gl) {
+      play.gl.setBuilder(function () {
+        return AU3D.playNodes(round, store.avatar(draft.avatarId));
+      });
+    } else {
+      var ctx = ctxOf();
+      ctx.clearRect(0, 0, round.vw, round.vh);
+      if (backdrop) ctx.drawImage(backdrop, 0, 0, round.vw, round.vh);
+      else {
+        ctx.fillStyle = "#9eb6ff";
+        ctx.fillRect(0, 0, round.vw, round.vh);
+      }
+      round.draw(ctx);
     }
-    round.draw(ctx);
     if (round.note && play.hint) play.hint.textContent = round.note;
     raf = window.requestAnimationFrame(frame);
   }
@@ -777,6 +783,10 @@
     else makeRunner(draft.template === "sky" ? "sky" : "star");
     play.layer.hidden = false;
     view.stage.parentNode.classList.add("is-playing");
+    if (window.AU3D && !play.gl) {
+      play.canvas.style.display = "none";
+      play.gl = AU3D.attach(play.canvas.parentNode, { walk: false, before: play.pad });
+    }
     play.hint.textContent = cat.byId(cat.templates, draft.template).hint;
     buildPad(draft.template === "maze" ? "maze" : draft.template === "sky" ? "sky" : "star");
     paintHud();

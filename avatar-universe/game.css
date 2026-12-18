@@ -442,11 +442,61 @@ body.game.universe > .app {
   touch-action: none;
 }
 
-.au-canvas-wrap canvas {
+.au-canvas-wrap canvas,
+.au-gl {
   width: 100%;
   height: 100%;
   display: block;
   touch-action: none;
+}
+
+.au-gl {
+  position: absolute;
+  inset: 0;
+}
+
+.au-lookbar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 2px;
+}
+
+.au-lookbar .au-btn {
+  flex: 1 1 64px;
+  min-height: 44px;
+  padding: 4px 6px;
+  font-size: 15px;
+}
+
+.au-joy {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: rgba(255, 255, 255, 0.38);
+  touch-action: none;
+  box-shadow: 0 4px 0 rgba(36, 24, 92, 0.35);
+}
+
+.au-joy[hidden] {
+  display: none !important;
+}
+
+.au-joy-knob {
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffe14a;
+  border: 3px solid #24185c;
 }
 
 .au-dpad {
