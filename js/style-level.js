@@ -95,6 +95,11 @@
       older: "Sudoku made of glossy balls. Each color once in every line and box.",
       advanced: "Sudoku played with glossy colored balls. Each color once in every row, column, and box."
     },
+    "game.avatar": {
+      young: "Make people, houses, and planets. Play games you invent.",
+      older: "Create people, houses, and planets, then play mini-games in those worlds.",
+      advanced: "Create people, houses, and planets, then play mini-games in the worlds you made."
+    },
     "marble.howtoLead": {
       young: "Hi {name}. Put each color in once.",
       older: "Hi {name}. These shiny balls play Sudoku.",
