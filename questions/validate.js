@@ -17,6 +17,7 @@ var banks = {
 
 var ids = {};
 var counts = {};
+var STATIC_PER_LEVEL = 10;
 
 function fail(message) {
   throw new Error(message);
@@ -24,8 +25,11 @@ function fail(message) {
 
 Object.keys(banks).forEach(function (subject) {
   counts[subject] = {};
+  var prompts = {};
   banks[subject].forEach(function (item) {
     if (!item.id || ids[item.id]) fail("bad id " + item.id);
+    if (prompts[item.prompt]) fail(item.id + " repeats the prompt of " + prompts[item.prompt]);
+    prompts[item.prompt] = item.id;
     ids[item.id] = subject;
     if (item.level < 1 || item.level > 10) fail(item.id + " level");
     if (!item.prompt || !item.explain) fail(item.id + " text");
@@ -42,7 +46,7 @@ Object.keys(banks).forEach(function (subject) {
   });
   var level;
   for (level = 1; level <= 10; level++) {
-    if ((counts[subject][level] || 0) < 6) fail(subject + " level " + level + " has " + (counts[subject][level] || 0));
+    if ((counts[subject][level] || 0) < STATIC_PER_LEVEL) fail(subject + " level " + level + " has " + (counts[subject][level] || 0));
   }
 });
 
