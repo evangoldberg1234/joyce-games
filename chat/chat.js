@@ -28,6 +28,18 @@
  *
  * Security notes: no secret lives in this file. The kid types the family passcode once; the server returns a
  * signed device token (kept in localStorage) that expires. All text is rendered with textContent.
+ *
+ * Confirmed messages are also kept in localStorage (kidsChat.<kid>.history) so a reload or a page
+ * change still shows the conversation. Unsent local placeholders are not stored. The first poll still
+ * omits after_id, and the reply is merged in by id.
+ *
+ * Polls redraw the list only when a message was added, a status changed, or the thinking line
+ * flipped. If she has scrolled up, the list stays put and a pill offers a way back to the bottom.
+ *
+ * A new reply from the bot, while the chat is closed or she is scrolled up, shows an in-page
+ * banner, an unread count on the bubble and the tab title. The 🔔 button can also chime and,
+ * where the browser allows it, post a Notification. kidsChat.<kid>.notified remembers the last
+ * bot message already announced, so a reload does not repeat it.
  */
 (function () {
   "use strict";
@@ -82,7 +94,15 @@
   // ---------------------------------------------------------------------------------------------
   var KEY = "kidsChat." + KID + ".";
   function load(k) { try { return localStorage.getItem(KEY + k); } catch (e) { return null; } }
-  function save(k, v) { try { if (v === null) localStorage.removeItem(KEY + k); else localStorage.setItem(KEY + k, v); } catch (e) { /* private mode */ } }
+  function save(k, v) {
+    try {
+      if (v === null) localStorage.removeItem(KEY + k);
+      else localStorage.setItem(KEY + k, v);
+      return true;
+    } catch (e) { /* private mode or quota */
+      return false;
+    }
+  }
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     var b = new Uint8Array(16);
@@ -90,6 +110,12 @@
     b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
     var h = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join("");
     return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+  }
+  function storedId(key) {
+    var raw = load(key);
+    if (raw == null || raw === "") return null;
+    var n = Number(raw);
+    return isFinite(n) && n >= 0 ? n : null;
   }
   var sessionId = load("session");
   if (!sessionId) { sessionId = uuid(); save("session", sessionId); }
@@ -146,9 +172,12 @@
   var closeBtn = button("kc-close", "✕", "Close chat", function () { setOpen(false); });
   var starsPill = el("span", "kc-stars", "");
   starsPill.hidden = true;
+  var bellBtn = button("kc-bell", "🔕", "Notifications off", onBell);
+  bellBtn.setAttribute("aria-pressed", "false");
   head.appendChild(avatar);
   head.appendChild(headText);
   head.appendChild(starsPill);
+  head.appendChild(bellBtn);
   head.appendChild(closeBtn);
 
   var body = el("div", "kc-body");
@@ -168,6 +197,19 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toast.hidden = true; }, ms || 3500);
   }
+
+  var banner = button("kc-reply", "", "Open the new reply", onBanner);
+  banner.hidden = true;
+  var bannerEmoji = el("span", "kc-reply-emoji", cfg.botEmoji);
+  bannerEmoji.setAttribute("aria-hidden", "true");
+  var bannerBody = el("span", "kc-reply-body");
+  var bannerTitle = el("span", "kc-reply-title", cfg.botName);
+  var bannerText = el("span", "kc-reply-text", "");
+  bannerBody.appendChild(bannerTitle);
+  bannerBody.appendChild(bannerText);
+  banner.appendChild(bannerEmoji);
+  banner.appendChild(bannerBody);
+  root.appendChild(banner);
 
   // ---------------------------------------------------------------------------------------------
   // Network
@@ -207,6 +249,8 @@
   // ---------------------------------------------------------------------------------------------
   // State
   // ---------------------------------------------------------------------------------------------
+  var HISTORY_MAX = 500;
+  var NEAR_BOTTOM = 60;
   var isOpen = false;
   var mode = "idle"; // idle | checking | sleeping | nocode | locked | chat
   var messages = []; // {id, direction, text, status, created_at, local?}
@@ -215,6 +259,268 @@
   var polling = false;
   var unread = 0;
   var stars = null; // last balance the server reported (null = unknown / backend without stars)
+  var newBelow = false;
+  var paintingList = false;
+  var scrollGen = 0;
+  var seenId = storedId("seen");
+  var notifiedId = storedId("notified");
+  if (seenId == null && notifiedId != null) seenId = notifiedId;
+  var alertsOn = load("alerts") === "1";
+  var titleBase = "";
+  var bannerTimer = null;
+  var bannerId = 0;
+  var audioCtx = null;
+  var audioArmed = false;
+  paintBell();
+
+  function paintBell() {
+    bellBtn.textContent = alertsOn ? "🔔" : "🔕";
+    bellBtn.setAttribute("aria-pressed", alertsOn ? "true" : "false");
+    bellBtn.setAttribute("aria-label", alertsOn ? "Notifications on" : "Notifications off");
+  }
+
+  function onBell() {
+    alertsOn = !alertsOn;
+    save("alerts", alertsOn ? "1" : "0");
+    paintBell();
+    if (!alertsOn) return;
+    armAudio();
+    if (typeof window.Notification !== "function") {
+      showToast("You'll see replies here while this page is open. Add it to your Home Screen for alerts when you're away.", 7000);
+      return;
+    }
+    if (Notification.permission === "granted") {
+      showToast("I'll ping you when " + cfg.botName + " replies!", 3500);
+      return;
+    }
+    if (Notification.permission === "denied") {
+      showToast("Alerts are blocked in the browser. You'll still see them on this page.", 6500);
+      return;
+    }
+    try {
+      var asked = Notification.requestPermission();
+      if (asked && asked.then) {
+        asked.then(function (result) {
+          if (result === "granted") showToast("I'll ping you when " + cfg.botName + " replies!", 3500);
+          else showToast("That's ok. You'll still see replies here while this page is open.", 6000);
+        }, function () {
+          showToast("You'll still see replies here while this page is open.", 5000);
+        });
+      }
+    } catch (e) {
+      showToast("You'll still see replies here while this page is open.", 5000);
+    }
+  }
+
+  function onBanner() {
+    var id = bannerId;
+    hideBanner();
+    if (!isOpen || mode !== "chat") setOpen(true);
+    revealMessage(id);
+    if (mode === "chat") markRead();
+  }
+
+  function armAudio() {
+    audioArmed = true;
+    if (!alertsOn) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) { /* this browser has no sound */ }
+  }
+  document.addEventListener("pointerdown", armAudio, true);
+  document.addEventListener("keydown", armAudio, true);
+
+  function chime() {
+    if (!alertsOn || !audioArmed) return;
+    try {
+      armAudio();
+      if (!audioCtx) return;
+      var now = audioCtx.currentTime;
+      var notes = [523.25, 659.25];
+      for (var i = 0; i < notes.length; i++) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = notes[i];
+        var start = now + i * 0.09;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.045, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.3);
+      }
+    } catch (e) { /* sound is blocked */ }
+  }
+
+  function previewOf(m) {
+    var text = String((m && m.text) || "").replace(/\s+/g, " ").trim();
+    if (!text) return "Sent a message";
+    if (text.length > 90) return text.slice(0, 89) + "…";
+    return text;
+  }
+
+  function hideBanner() {
+    clearTimeout(bannerTimer);
+    bannerTimer = null;
+    banner.hidden = true;
+  }
+
+  function showBanner(m, count) {
+    bannerId = m.id;
+    bannerTitle.textContent = count > 1 ? cfg.botName + " · " + count + " new" : cfg.botName;
+    bannerText.textContent = previewOf(m);
+    banner.setAttribute("aria-label", "Open " + cfg.botName + "'s reply");
+    banner.hidden = false;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(hideBanner, 8000);
+  }
+
+  function setUnreadTitle(n) {
+    var stripped = String(document.title || "").replace(/^\(\d+\)\s+/, "");
+    if (!titleBase) titleBase = stripped;
+    var next = n > 0 ? "(" + n + ") " + titleBase : titleBase;
+    if (document.title !== next) document.title = next;
+  }
+
+  function maxBotId() {
+    var max = 0;
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      if (m.direction === "bot" && isConfirmed(m) && m.id > max) max = m.id;
+    }
+    return max;
+  }
+
+  function countUnseen() {
+    if (seenId == null) return 0;
+    var n = 0;
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      if (m.direction === "bot" && isConfirmed(m) && m.id > seenId) n++;
+    }
+    return n;
+  }
+
+  function syncUnread() {
+    unread = countUnseen();
+    var show = unread > 0 && !isOpen;
+    badge.hidden = !show;
+    if (show) badge.textContent = unread > 9 ? "9+" : String(unread);
+    fab.classList.toggle("kc-hot", show);
+    setUnreadTitle(unread);
+  }
+
+  function baselineNotices() {
+    if (notifiedId != null) return;
+    var max = maxBotId();
+    if (!max) return;
+    notifiedId = max;
+    seenId = max;
+    save("notified", String(max));
+    save("seen", String(max));
+  }
+
+  function markRead() {
+    var max = maxBotId();
+    hideBanner();
+    if (max) {
+      if (notifiedId == null || max > notifiedId) {
+        notifiedId = max;
+        save("notified", String(max));
+      }
+      if (seenId == null || max > seenId) {
+        seenId = max;
+        save("seen", String(max));
+      }
+    }
+    unread = 0;
+    badge.hidden = true;
+    fab.classList.remove("kc-hot");
+    setUnreadTitle(0);
+  }
+
+  function caughtUp() {
+    return !!(isOpen && list && document.visibilityState !== "hidden" && nearBottom());
+  }
+
+  function nativeNotify(m) {
+    if (!alertsOn || typeof window.Notification !== "function" || Notification.permission !== "granted") return false;
+    try {
+      var note = new Notification(cfg.botName + " replied!", {
+        body: previewOf(m),
+        tag: "kids-chat-" + KID,
+        renotify: true
+      });
+      note.onclick = function () {
+        try { window.focus(); } catch (e) { /* the page may already be focused */ }
+        bannerId = m.id;
+        onBanner();
+        try { note.close(); } catch (e2) { /* already closed */ }
+      };
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function noticeNewReplies() {
+    if (notifiedId == null) {
+      baselineNotices();
+      syncUnread();
+      return;
+    }
+    var fresh = [];
+    var newest = null;
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      if (m.direction !== "bot" || !isConfirmed(m) || m.id <= notifiedId) continue;
+      fresh.push(m);
+      if (!newest || m.id > newest.id) newest = m;
+    }
+    if (!newest) {
+      syncUnread();
+      return;
+    }
+    if (caughtUp()) {
+      markRead();
+      return;
+    }
+    notifiedId = newest.id;
+    save("notified", String(notifiedId));
+    syncUnread();
+    showBanner(newest, fresh.length);
+    var away = document.visibilityState === "hidden" || !isOpen;
+    if (!(alertsOn && away && nativeNotify(newest))) chime();
+  }
+
+  function revealMessage(id) {
+    if (!list || !id) return;
+    var node = null;
+    try { node = list.querySelector('[data-id="' + id + '"]'); } catch (e) { node = null; }
+    if (!node) {
+      jumpToBottom();
+      return;
+    }
+    var top = list.scrollTop + (node.getBoundingClientRect().top - list.getBoundingClientRect().top);
+    top = top - Math.max(0, list.clientHeight - node.offsetHeight - 12);
+    if (top < 0) top = 0;
+    var smooth = true;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) smooth = false;
+    } catch (e) { /* smooth is fine */ }
+    try {
+      if (smooth && list.scrollTo) {
+        list.scrollTo({ top: top, behavior: "smooth" });
+        return;
+      }
+    } catch (e) { /* jump straight there */ }
+    list.scrollTop = top;
+  }
 
   function setStars(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
@@ -236,12 +542,16 @@
     root.classList.toggle("kc-open", open);
     fab.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
-      unread = 0;
-      badge.hidden = true;
       if (mode === "idle" || mode === "sleeping" || mode === "nocode") start();
-      else if (mode === "chat") { renderChat(); schedulePoll(0); focusInput(); }
+      else if (mode === "chat") {
+        renderChat();
+        schedulePoll(0);
+        focusInput();
+        markRead();
+      }
     } else {
       schedulePoll();
+      syncUnread();
     }
   }
 
@@ -250,8 +560,10 @@
     showChecking();
     if (token) {
       mode = "chat";
-      messages = []; lastId = 0;
+      restoreHistory();
+      baselineNotices();
       renderChat();
+      markRead();
       return poll(true);
     }
     api("kid-chat-poll", null, "GET").then(function (r) {
@@ -330,8 +642,10 @@
         box.classList.remove("kc-busy");
         if (r.ok && r.token) {
           mode = "chat";
-          messages = []; lastId = 0;
+          restoreHistory();
+          baselineNotices();
           renderChat();
+          markRead();
           poll(true);
           return;
         }
@@ -392,14 +706,18 @@
   }
 
   // Chat screen pieces (built once per render)
-  var list = null, thinking = null, textarea = null, counter = null, sendBtn = null, gameBtn = null;
+  var list = null, thinking = null, textarea = null, counter = null, sendBtn = null, gameBtn = null, jumpBtn = null;
 
   function renderChat() {
     headSub.textContent = "Online";
     keepStars();
     clearBody();
+    var frame = el("div", "kc-scroll");
     list = el("div", "kc-list");
     list.setAttribute("aria-live", "polite");
+    list.addEventListener("scroll", onListScroll);
+    jumpBtn = button("kc-jump", "Jump to bottom ↓", "Jump to bottom", jumpToBottom);
+    jumpBtn.hidden = true;
     thinking = el("div", "kc-msg kc-bot kc-thinking");
     var tb = el("div", "kc-bubble");
     tb.appendChild(el("span", "kc-thinking-text", cfg.botName + " is thinking"));
@@ -449,9 +767,11 @@
     composer.appendChild(row);
     composer.appendChild(counter);
 
-    body.appendChild(list);
+    frame.appendChild(list);
+    frame.appendChild(jumpBtn);
+    body.appendChild(frame);
     body.appendChild(composer);
-    drawMessages();
+    drawMessages({ pin: true });
     onType();
   }
 
@@ -477,8 +797,82 @@
     return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
 
-  function drawMessages() {
+  function nearBottom() {
+    if (!list) return true;
+    return list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
+  }
+
+  function placeJump(show) {
+    if (!jumpBtn) return;
+    if (!show) {
+      jumpBtn.hidden = true;
+      return;
+    }
+    var label = newBelow ? "New message ↓" : "Jump to bottom ↓";
+    jumpBtn.textContent = label;
+    jumpBtn.setAttribute("aria-label", newBelow ? "New message, jump to bottom" : "Jump to bottom");
+    jumpBtn.hidden = false;
+  }
+
+  function onListScroll() {
+    if (paintingList || !list) return;
+    if (nearBottom()) {
+      newBelow = false;
+      placeJump(false);
+      if (document.visibilityState !== "hidden") markRead();
+    } else {
+      placeJump(true);
+    }
+  }
+
+  function jumpToBottom() {
     if (!list) return;
+    newBelow = false;
+    var top = list.scrollHeight;
+    var smooth = true;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) smooth = false;
+    } catch (e) { /* keep the smooth jump */ }
+    try {
+      if (smooth && list.scrollTo) {
+        list.scrollTo({ top: top, behavior: "smooth" });
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    list.scrollTop = top;
+    placeJump(false);
+  }
+
+  function applyScroll(pin, savedTop) {
+    if (!list) return;
+    var gen = ++scrollGen;
+    var node = list;
+    function target() { return pin ? node.scrollHeight : savedTop; }
+    function apply() {
+      if (gen !== scrollGen || list !== node) return;
+      var top = target();
+      if (Math.abs(node.scrollTop - top) > 1) node.scrollTop = top;
+    }
+    node.scrollTop = target();
+    // iPad Safari often ignores scrollTop in the same turn as a DOM rebuild.
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        apply();
+        requestAnimationFrame(apply);
+      });
+    }
+  }
+
+  // opts.pin: stick to the bottom (panel just opened, or she just sent / resent).
+  // opts.arrived: a new message landed while this draw may leave her up in the history.
+  function drawMessages(opts) {
+    opts = opts || {};
+    if (!list) return;
+    var pin = opts.pin === true || nearBottom();
+    var savedTop = list.scrollTop;
+    if (opts.arrived && !pin) newBelow = true;
+    if (pin) newBelow = false;
+    paintingList = true;
     list.textContent = "";
     if (!messages.length) {
       var hello = el("div", "kc-empty");
@@ -489,6 +883,7 @@
     messages.forEach(function (m) {
       var mine = m.direction === "kid";
       var row = el("div", "kc-msg " + (mine ? "kc-kid" : "kc-bot") + (m.local ? " kc-pending" : ""));
+      if (isConfirmed(m)) row.setAttribute("data-id", String(m.id));
       if (!mine) row.appendChild(el("span", "kc-msg-avatar", cfg.botEmoji));
       var bubble = el("div", "kc-bubble", m.text);
       row.appendChild(bubble);
@@ -507,7 +902,9 @@
     });
     list.appendChild(thinking);
     thinking.hidden = !isThinking();
-    list.scrollTop = list.scrollHeight;
+    applyScroll(pin, savedTop);
+    paintingList = false;
+    placeJump(!pin && !nearBottom());
   }
 
   function isThinking() {
@@ -523,19 +920,113 @@
     return false;
   }
 
+  function isConfirmed(m) {
+    return !!(m && !m.local && typeof m.id === "number" && isFinite(m.id));
+  }
+
+  function packMessage(m) {
+    var out = {
+      id: m.id,
+      direction: m.direction === "kid" ? "kid" : "bot",
+      text: typeof m.text === "string" ? m.text : "",
+      status: typeof m.status === "string" ? m.status : "",
+      created_at: typeof m.created_at === "string" ? m.created_at : ""
+    };
+    if (m.game_request) out.game_request = true;
+    if (m.for_friend) out.for_friend = true;
+    return out;
+  }
+
+  function trimMemory() {
+    var count = 0;
+    var i;
+    for (i = 0; i < messages.length; i++) if (isConfirmed(messages[i])) count++;
+    if (count <= HISTORY_MAX) return;
+    var drop = count - HISTORY_MAX;
+    var next = [];
+    for (i = 0; i < messages.length; i++) {
+      if (drop && isConfirmed(messages[i])) { drop--; continue; }
+      next.push(messages[i]);
+    }
+    messages = next;
+  }
+
+  function persistHistory() {
+    var confirmed = [];
+    var i;
+    for (i = 0; i < messages.length; i++) {
+      if (isConfirmed(messages[i])) confirmed.push(packMessage(messages[i]));
+    }
+    if (confirmed.length > HISTORY_MAX) confirmed = confirmed.slice(confirmed.length - HISTORY_MAX);
+    var payloads = [confirmed];
+    if (confirmed.length > 100) payloads.push(confirmed.slice(confirmed.length - 100));
+    for (i = 0; i < payloads.length; i++) {
+      try {
+        if (save("history", JSON.stringify(payloads[i]))) return;
+      } catch (e) { /* quota or a value that will not serialize */ }
+    }
+  }
+
+  function restoreHistory() {
+    messages = [];
+    lastId = 0;
+    var parsed = null;
+    try { parsed = JSON.parse(load("history") || "null"); } catch (e) { parsed = null; }
+    if (!Array.isArray(parsed)) return;
+    var seen = {};
+    var kept = [];
+    var i;
+    for (i = 0; i < parsed.length; i++) {
+      var m = parsed[i];
+      if (!isConfirmed(m) || seen[m.id]) continue;
+      seen[m.id] = true;
+      kept.push(m);
+    }
+    kept.sort(function (a, b) { return a.id - b.id; });
+    if (kept.length > HISTORY_MAX) kept = kept.slice(kept.length - HISTORY_MAX);
+    messages = kept;
+    for (i = 0; i < messages.length; i++) if (messages[i].id > lastId) lastId = messages[i].id;
+    var cleaned = kept.length !== parsed.length;
+    if (!cleaned) {
+      for (i = 0; i < kept.length; i++) if (parsed[i] !== kept[i]) { cleaned = true; break; }
+    }
+    if (cleaned) persistHistory();
+  }
+
+  function messageViewKey() {
+    var key = isThinking() ? "1" : "0";
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      key += "\n" + (m.local ? "L" : "S") + "\t" + m.id + "\t" + (m.status || "");
+    }
+    return key;
+  }
+
   function merge(incoming) {
     var added = 0;
+    var grew = false;
+    var dirty = false;
     incoming.forEach(function (m) {
-      if (typeof m.id !== "number") return;
+      if (!isConfirmed(m)) return;
       var existing = null;
       for (var i = 0; i < messages.length; i++) if (messages[i].id === m.id) { existing = messages[i]; break; }
-      if (existing) { existing.status = m.status; return; }
+      if (existing) {
+        if (existing.status !== m.status) { existing.status = m.status; dirty = true; }
+        if (m.id > lastId) lastId = m.id;
+        return;
+      }
       messages.push(m);
+      grew = true;
+      dirty = true;
       if (m.direction === "bot") added++;
       if (m.id > lastId) lastId = m.id;
     });
     messages.sort(function (a, b) { return (a.local ? 1e15 : a.id) - (b.local ? 1e15 : b.id); });
-    return added;
+    if (dirty) {
+      trimMemory();
+      persistHistory();
+    }
+    return { added: added, grew: grew };
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -550,7 +1041,7 @@
       game_request: !!opts.game, for_friend: !!(opts.game && opts.forFriend) };
     messages.push(local);
     if (textarea && textarea.value.trim() === text) { textarea.value = ""; onType(); }
-    drawMessages();
+    drawMessages({ pin: true });
     /* game_request asks the server to charge its own price. No cost is sent. */
     var payload = { token: token, text: text };
     if (opts.game) { payload.game_request = true; if (opts.forFriend) payload.for_friend = true; }
@@ -560,11 +1051,11 @@
       else if (typeof r.balance === "number") setStars(r.balance);
       if (r.ok && r.message) {
         merge([r.message]);
-        drawMessages();
+        drawMessages({ pin: true });
         schedulePoll(1500);
         return;
       }
-      drawMessages();
+      drawMessages({ pin: true });
       handleError(r, text);
     });
   }
@@ -572,11 +1063,19 @@
   function resend(m) {
     m.status = "queued";
     m.created_at = new Date().toISOString();
-    drawMessages();
+    if (isConfirmed(m)) persistHistory();
+    drawMessages({ pin: true });
     api("kid-chat-send", { token: token, resend_id: m.id }).then(function (r) {
-      if (r.ok && r.message) { m.status = r.message.status; drawMessages(); schedulePoll(1500); return; }
+      if (r.ok && r.message) {
+        m.status = r.message.status;
+        if (isConfirmed(m)) persistHistory();
+        drawMessages({ pin: true });
+        schedulePoll(1500);
+        return;
+      }
       m.status = "failed";
-      drawMessages();
+      if (isConfirmed(m)) persistHistory();
+      drawMessages({ pin: true });
       handleError(r);
     });
   }
@@ -600,14 +1099,17 @@
     if (polling || mode !== "chat" || !token) return;
     polling = true;
     var payload = { token: token };
+    // The first poll always omits after_id so statuses refresh and other devices merge in.
     if (!first && lastId) payload.after_id = lastId;
     api("kid-chat-poll", payload).then(function (r) {
       polling = false;
       if (r.ok && r.messages) {
         if (typeof r.stars === "number") setStars(r.stars);
-        var added = merge(r.messages);
-        if (isOpen) drawMessages();
-        else if (added && !first) { unread += added; badge.textContent = String(unread); badge.hidden = false; }
+        var incoming = Array.isArray(r.messages) ? r.messages : [];
+        var before = messageViewKey();
+        var merged = merge(incoming);
+        if (isOpen && list && messageViewKey() !== before) drawMessages({ arrived: merged.grew });
+        noticeNewReplies();
         if (first && isOpen) focusInput();
       } else if (r.error === "no_passcode_yet") {
         if (isOpen) showAskGrownUp(); else { mode = "idle"; token = null; save("token", null); }
@@ -627,14 +1129,15 @@
   function schedulePoll(ms) {
     stopPoll();
     if (mode !== "chat" || !token) return;
-    var wait = ms !== undefined ? ms : (isOpen ? cfg.pollMs : cfg.closedPollMs);
-    pollTimer = setTimeout(function () {
-      if (document.visibilityState === "hidden") return schedulePoll();
-      poll(false);
-    }, wait);
+    var hidden = document.visibilityState === "hidden";
+    var wait = ms !== undefined ? ms : (isOpen && !hidden ? cfg.pollMs : cfg.closedPollMs);
+    // Keep polling in a background tab so a reply can still raise a notification.
+    pollTimer = setTimeout(function () { poll(false); }, wait);
   }
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && mode === "chat") schedulePoll(0);
+    if (document.visibilityState !== "visible" || mode !== "chat") return;
+    schedulePoll(0);
+    if (caughtUp()) markRead();
   });
 
   // Keep the panel inside the visible screen: keyboard, rotation, and fold.
@@ -655,8 +1158,14 @@
     /* No address, or chat turned off in settings: do not show the bubble. */
     if (user.chat === false || !cfg.functionsUrl || !KID) return;
     document.body.appendChild(root);
-    // Returning kid with a saved token: check quietly for replies so the bubble can show a badge.
-    if (token && cfg.functionsUrl && KID) { mode = "chat"; poll(true); }
+    // Returning kid with a saved token: show saved messages immediately, then refresh from the server.
+    if (token && cfg.functionsUrl && KID && mode !== "chat") {
+      mode = "chat";
+      restoreHistory();
+      baselineNotices();
+      syncUnread();
+      poll(true);
+    }
   }
   if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
 
