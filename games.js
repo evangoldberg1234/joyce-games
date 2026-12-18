@@ -58,5 +58,12 @@ const JOYCE_GAMES = [
     about: "Sudoku played with glossy colored balls. Each color once in every row, column, and box.",
     href: "colorku/index.html",
     accent: "#d8c6ff"
+  },
+  {
+    title: "JOYCE'S WORLD",
+    emoji: "🪐",
+    about: "Create people, houses, and planets, then play mini-games in the worlds you made.",
+    href: "avatar-universe/index.html",
+    accent: "#d4c2ff"
   }
 ];
