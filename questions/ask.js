@@ -42,7 +42,7 @@
   function decorate(el, text) {
     if (hasHebrew(text)) {
       el.classList.add("q-he");
-      el.dir = "rtl";
+      el.dir = /[A-Za-z]/.test(text) ? "auto" : "rtl";
       el.lang = "he";
     } else if (hasCyrillic(text)) {
       el.classList.add("q-ru");

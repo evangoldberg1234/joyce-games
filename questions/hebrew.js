@@ -91,7 +91,7 @@
     item("h7g", 7, "The root ק־ר־א is about reading or calling out. Which word comes from it?", "קוֹרֵא", ["קָטָן", "רָאָה", "קִיר"], "קוֹרֵא, reads, has ק־ר־א. רָאָה, saw, comes from ר־א־ה.", "קוֹרֵא", "he-IL"),
     item("h7h", 7, "The root ה־ל־ך is about walking. Which word comes from it?", "הוֹלֵךְ", ["לֵב", "מֶלֶךְ", "הֵם"], "הוֹלֵךְ, walks or goes, is built on ה־ל־ך.", "הוֹלֵךְ", "he-IL"),
     item("h7i", 7, "The root ש־מ־ע is about hearing. Which word comes from it?", "שׁוֹמֵעַ", ["שָׁמַיִם", "שֶׁמֶשׁ", "שֵׁם"], "שׁוֹמֵעַ, hears, comes from ש־מ־ע, like שְׁמַע יִשְׂרָאֵל.", "שׁוֹמֵעַ", "he-IL"),
-    item("h7j", 7, "מִשְׂחָק, a game, comes from the root ש־ח־ק. Which word means plays?", "מְשַׂחֵק", ["שׂוֹחֶה", "צוֹחֵק", "מְחַכֶּה"], "מְשַׂחֵק shares ש־ח־ק with מִשְׂחָק. צוֹחֵק means laughs and comes from צ־ח־ק.", "מְשַׂחֵק", "he-IL"),
+    item("h7j", 7, "The word מִשְׂחָק, a game, comes from the root ש־ח־ק. Which word means plays?", "מְשַׂחֵק", ["שׂוֹחֶה", "צוֹחֵק", "מְחַכֶּה"], "מְשַׂחֵק shares ש־ח־ק with מִשְׂחָק. צוֹחֵק means laughs and comes from צ־ח־ק.", "מְשַׂחֵק", "he-IL"),
 
     item("h8a", 8, "What does אָכַלְתִּי mean?", "I ate", ["I eat", "I will eat", "We ate"], "The ending תִּי means I did it in the past.", "אָכַלְתִּי", "he-IL"),
     item("h8b", 8, "What does הוּא כָּתַב mean?", "He wrote", ["He writes", "He will write", "She wrote"], "כָּתַב is past tense for he. She wrote is הִיא כָּתְבָה.", "הוּא כָּתַב", "he-IL"),

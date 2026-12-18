@@ -43,6 +43,12 @@ Object.keys(banks).forEach(function (subject) {
     counts[subject][item.level] = (counts[subject][item.level] || 0) + 1;
     var blob = JSON.stringify(item);
     if (/\u0301/.test(blob)) fail(item.id + " has a stress mark");
+    [item.prompt].concat(item.choices).forEach(function (text) {
+      var first = (String(text).match(/[A-Za-z\u05D0-\u05EA]/) || [""])[0];
+      if (/[A-Za-z]/.test(text) && /[\u05D0-\u05EA]/.test(first)) {
+        fail(item.id + " mixes English into text that starts in Hebrew, so it would read right to left: " + text);
+      }
+    });
   });
   var level;
   for (level = 1; level <= 10; level++) {
