@@ -1321,7 +1321,7 @@
     if (a === b) b += 1;
     var k = randInt(rng, 2, 6);
     var who = pickOne(rng, NAMES);
-    var pair = pickOne(rng, [["red beads", "blue beads"], ["cups of flour", "cups of milk"], ["boys", "girls"], ["apples", "pears"]]);
+    var pair = pickOne(rng, [["red beads", "blue beads"], ["cups of flour", "cups of milk"], ["cups of paint", "drops of glue"], ["apples", "pears"]]);
     return story(times(divide(a * k, a), b),
       "For every " + a + " " + pair[0] + ", " + who + " needs " + b + " " + pair[1] + ". With " + a * k + " " + pair[0] + ", how many " + pair[1] + " are needed?",
       a * k + " ÷ " + a + " = " + k + " groups. " + k + " × " + b + " = " + k * b + " " + pair[1] + ".",
@@ -1476,13 +1476,16 @@
   }
 
   function genBuses(rng) {
-    var cap = pickOne(rng, [20, 24, 30, 36, 40, 48]);
-    var classes = randInt(rng, 3, 9);
-    var per = randInt(rng, 18, 30);
-    var buses = randInt(rng, 3, 9);
-    var total = cap * buses;
-    while (total % classes !== 0 || total / classes < 12) total += cap;
-    per = total / classes;
+    var cap = 48, classes = 4, per = 24, total = 96, tries;
+    for (tries = 0; tries < 200; tries++) {
+      var c = pickOne(rng, [20, 24, 30, 36, 40, 48]);
+      var k = randInt(rng, 3, 9);
+      var p = randInt(rng, 18, 30);
+      if ((k * p) % c === 0 && k * p / c >= 3) {
+        cap = c; classes = k; per = p; total = k * p;
+        break;
+      }
+    }
     return story(divide(times(classes, per), cap),
       "A school has " + classes + " classes of " + per + " students. Every bus holds exactly " + cap + " students and all the buses are full. How many buses are there?",
       classes + " × " + per + " = " + total + " students. " + total + " ÷ " + cap + " = " + total / cap + " buses.",
