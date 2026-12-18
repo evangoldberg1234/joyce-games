@@ -60,7 +60,7 @@ const JOYCE_GAMES = [
     accent: "#d8c6ff"
   },
   {
-    title: "Avatar Universe",
+    title: "JOYCE'S WORLD",
     emoji: "🪐",
     about: "Create people, houses, and planets, then play mini-games in the worlds you made.",
     href: "avatar-universe/index.html",
