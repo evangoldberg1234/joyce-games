@@ -28,6 +28,13 @@
  *
  * Security notes: no secret lives in this file. The kid types the family passcode once; the server returns a
  * signed device token (kept in localStorage) that expires. All text is rendered with textContent.
+ *
+ * Confirmed messages are also kept in localStorage (kidsChat.<kid>.history) so a reload or a page
+ * change still shows the conversation. Unsent local placeholders are not stored. The first poll still
+ * omits after_id, and the reply is merged in by id.
+ *
+ * Polls redraw the list only when a message was added, a status changed, or the thinking line
+ * flipped. If she has scrolled up, the list stays put and a pill offers a way back to the bottom.
  */
 (function () {
   "use strict";
@@ -82,7 +89,15 @@
   // ---------------------------------------------------------------------------------------------
   var KEY = "kidsChat." + KID + ".";
   function load(k) { try { return localStorage.getItem(KEY + k); } catch (e) { return null; } }
-  function save(k, v) { try { if (v === null) localStorage.removeItem(KEY + k); else localStorage.setItem(KEY + k, v); } catch (e) { /* private mode */ } }
+  function save(k, v) {
+    try {
+      if (v === null) localStorage.removeItem(KEY + k);
+      else localStorage.setItem(KEY + k, v);
+      return true;
+    } catch (e) { /* private mode or quota */
+      return false;
+    }
+  }
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     var b = new Uint8Array(16);
@@ -207,6 +222,8 @@
   // ---------------------------------------------------------------------------------------------
   // State
   // ---------------------------------------------------------------------------------------------
+  var HISTORY_MAX = 500;
+  var NEAR_BOTTOM = 60;
   var isOpen = false;
   var mode = "idle"; // idle | checking | sleeping | nocode | locked | chat
   var messages = []; // {id, direction, text, status, created_at, local?}
@@ -215,6 +232,9 @@
   var polling = false;
   var unread = 0;
   var stars = null; // last balance the server reported (null = unknown / backend without stars)
+  var newBelow = false;
+  var paintingList = false;
+  var scrollGen = 0;
 
   function setStars(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
@@ -250,7 +270,7 @@
     showChecking();
     if (token) {
       mode = "chat";
-      messages = []; lastId = 0;
+      restoreHistory();
       renderChat();
       return poll(true);
     }
@@ -330,7 +350,7 @@
         box.classList.remove("kc-busy");
         if (r.ok && r.token) {
           mode = "chat";
-          messages = []; lastId = 0;
+          restoreHistory();
           renderChat();
           poll(true);
           return;
@@ -392,14 +412,18 @@
   }
 
   // Chat screen pieces (built once per render)
-  var list = null, thinking = null, textarea = null, counter = null, sendBtn = null, gameBtn = null;
+  var list = null, thinking = null, textarea = null, counter = null, sendBtn = null, gameBtn = null, jumpBtn = null;
 
   function renderChat() {
     headSub.textContent = "Online";
     keepStars();
     clearBody();
+    var frame = el("div", "kc-scroll");
     list = el("div", "kc-list");
     list.setAttribute("aria-live", "polite");
+    list.addEventListener("scroll", onListScroll);
+    jumpBtn = button("kc-jump", "Jump to bottom ↓", "Jump to bottom", jumpToBottom);
+    jumpBtn.hidden = true;
     thinking = el("div", "kc-msg kc-bot kc-thinking");
     var tb = el("div", "kc-bubble");
     tb.appendChild(el("span", "kc-thinking-text", cfg.botName + " is thinking"));
@@ -449,9 +473,11 @@
     composer.appendChild(row);
     composer.appendChild(counter);
 
-    body.appendChild(list);
+    frame.appendChild(list);
+    frame.appendChild(jumpBtn);
+    body.appendChild(frame);
     body.appendChild(composer);
-    drawMessages();
+    drawMessages({ pin: true });
     onType();
   }
 
@@ -477,8 +503,81 @@
     return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
 
-  function drawMessages() {
+  function nearBottom() {
+    if (!list) return true;
+    return list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
+  }
+
+  function placeJump(show) {
+    if (!jumpBtn) return;
+    if (!show) {
+      jumpBtn.hidden = true;
+      return;
+    }
+    var label = newBelow ? "New message ↓" : "Jump to bottom ↓";
+    jumpBtn.textContent = label;
+    jumpBtn.setAttribute("aria-label", newBelow ? "New message, jump to bottom" : "Jump to bottom");
+    jumpBtn.hidden = false;
+  }
+
+  function onListScroll() {
+    if (paintingList || !list) return;
+    if (nearBottom()) {
+      newBelow = false;
+      placeJump(false);
+    } else {
+      placeJump(true);
+    }
+  }
+
+  function jumpToBottom() {
     if (!list) return;
+    newBelow = false;
+    var top = list.scrollHeight;
+    var smooth = true;
+    try {
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) smooth = false;
+    } catch (e) { /* keep the smooth jump */ }
+    try {
+      if (smooth && list.scrollTo) {
+        list.scrollTo({ top: top, behavior: "smooth" });
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    list.scrollTop = top;
+    placeJump(false);
+  }
+
+  function applyScroll(pin, savedTop) {
+    if (!list) return;
+    var gen = ++scrollGen;
+    var node = list;
+    function target() { return pin ? node.scrollHeight : savedTop; }
+    function apply() {
+      if (gen !== scrollGen || list !== node) return;
+      var top = target();
+      if (Math.abs(node.scrollTop - top) > 1) node.scrollTop = top;
+    }
+    node.scrollTop = target();
+    // iPad Safari often ignores scrollTop in the same turn as a DOM rebuild.
+    if (window.requestAnimationFrame) {
+      requestAnimationFrame(function () {
+        apply();
+        requestAnimationFrame(apply);
+      });
+    }
+  }
+
+  // opts.pin: stick to the bottom (panel just opened, or she just sent / resent).
+  // opts.arrived: a new message landed while this draw may leave her up in the history.
+  function drawMessages(opts) {
+    opts = opts || {};
+    if (!list) return;
+    var pin = opts.pin === true || nearBottom();
+    var savedTop = list.scrollTop;
+    if (opts.arrived && !pin) newBelow = true;
+    if (pin) newBelow = false;
+    paintingList = true;
     list.textContent = "";
     if (!messages.length) {
       var hello = el("div", "kc-empty");
@@ -507,7 +606,9 @@
     });
     list.appendChild(thinking);
     thinking.hidden = !isThinking();
-    list.scrollTop = list.scrollHeight;
+    applyScroll(pin, savedTop);
+    paintingList = false;
+    placeJump(!pin && !nearBottom());
   }
 
   function isThinking() {
@@ -523,19 +624,113 @@
     return false;
   }
 
+  function isConfirmed(m) {
+    return !!(m && !m.local && typeof m.id === "number" && isFinite(m.id));
+  }
+
+  function packMessage(m) {
+    var out = {
+      id: m.id,
+      direction: m.direction === "kid" ? "kid" : "bot",
+      text: typeof m.text === "string" ? m.text : "",
+      status: typeof m.status === "string" ? m.status : "",
+      created_at: typeof m.created_at === "string" ? m.created_at : ""
+    };
+    if (m.game_request) out.game_request = true;
+    if (m.for_friend) out.for_friend = true;
+    return out;
+  }
+
+  function trimMemory() {
+    var count = 0;
+    var i;
+    for (i = 0; i < messages.length; i++) if (isConfirmed(messages[i])) count++;
+    if (count <= HISTORY_MAX) return;
+    var drop = count - HISTORY_MAX;
+    var next = [];
+    for (i = 0; i < messages.length; i++) {
+      if (drop && isConfirmed(messages[i])) { drop--; continue; }
+      next.push(messages[i]);
+    }
+    messages = next;
+  }
+
+  function persistHistory() {
+    var confirmed = [];
+    var i;
+    for (i = 0; i < messages.length; i++) {
+      if (isConfirmed(messages[i])) confirmed.push(packMessage(messages[i]));
+    }
+    if (confirmed.length > HISTORY_MAX) confirmed = confirmed.slice(confirmed.length - HISTORY_MAX);
+    var payloads = [confirmed];
+    if (confirmed.length > 100) payloads.push(confirmed.slice(confirmed.length - 100));
+    for (i = 0; i < payloads.length; i++) {
+      try {
+        if (save("history", JSON.stringify(payloads[i]))) return;
+      } catch (e) { /* quota or a value that will not serialize */ }
+    }
+  }
+
+  function restoreHistory() {
+    messages = [];
+    lastId = 0;
+    var parsed = null;
+    try { parsed = JSON.parse(load("history") || "null"); } catch (e) { parsed = null; }
+    if (!Array.isArray(parsed)) return;
+    var seen = {};
+    var kept = [];
+    var i;
+    for (i = 0; i < parsed.length; i++) {
+      var m = parsed[i];
+      if (!isConfirmed(m) || seen[m.id]) continue;
+      seen[m.id] = true;
+      kept.push(m);
+    }
+    kept.sort(function (a, b) { return a.id - b.id; });
+    if (kept.length > HISTORY_MAX) kept = kept.slice(kept.length - HISTORY_MAX);
+    messages = kept;
+    for (i = 0; i < messages.length; i++) if (messages[i].id > lastId) lastId = messages[i].id;
+    var cleaned = kept.length !== parsed.length;
+    if (!cleaned) {
+      for (i = 0; i < kept.length; i++) if (parsed[i] !== kept[i]) { cleaned = true; break; }
+    }
+    if (cleaned) persistHistory();
+  }
+
+  function messageViewKey() {
+    var key = isThinking() ? "1" : "0";
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      key += "\n" + (m.local ? "L" : "S") + "\t" + m.id + "\t" + (m.status || "");
+    }
+    return key;
+  }
+
   function merge(incoming) {
     var added = 0;
+    var grew = false;
+    var dirty = false;
     incoming.forEach(function (m) {
-      if (typeof m.id !== "number") return;
+      if (!isConfirmed(m)) return;
       var existing = null;
       for (var i = 0; i < messages.length; i++) if (messages[i].id === m.id) { existing = messages[i]; break; }
-      if (existing) { existing.status = m.status; return; }
+      if (existing) {
+        if (existing.status !== m.status) { existing.status = m.status; dirty = true; }
+        if (m.id > lastId) lastId = m.id;
+        return;
+      }
       messages.push(m);
+      grew = true;
+      dirty = true;
       if (m.direction === "bot") added++;
       if (m.id > lastId) lastId = m.id;
     });
     messages.sort(function (a, b) { return (a.local ? 1e15 : a.id) - (b.local ? 1e15 : b.id); });
-    return added;
+    if (dirty) {
+      trimMemory();
+      persistHistory();
+    }
+    return { added: added, grew: grew };
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -550,7 +745,7 @@
       game_request: !!opts.game, for_friend: !!(opts.game && opts.forFriend) };
     messages.push(local);
     if (textarea && textarea.value.trim() === text) { textarea.value = ""; onType(); }
-    drawMessages();
+    drawMessages({ pin: true });
     /* game_request asks the server to charge its own price. No cost is sent. */
     var payload = { token: token, text: text };
     if (opts.game) { payload.game_request = true; if (opts.forFriend) payload.for_friend = true; }
@@ -560,11 +755,11 @@
       else if (typeof r.balance === "number") setStars(r.balance);
       if (r.ok && r.message) {
         merge([r.message]);
-        drawMessages();
+        drawMessages({ pin: true });
         schedulePoll(1500);
         return;
       }
-      drawMessages();
+      drawMessages({ pin: true });
       handleError(r, text);
     });
   }
@@ -572,11 +767,19 @@
   function resend(m) {
     m.status = "queued";
     m.created_at = new Date().toISOString();
-    drawMessages();
+    if (isConfirmed(m)) persistHistory();
+    drawMessages({ pin: true });
     api("kid-chat-send", { token: token, resend_id: m.id }).then(function (r) {
-      if (r.ok && r.message) { m.status = r.message.status; drawMessages(); schedulePoll(1500); return; }
+      if (r.ok && r.message) {
+        m.status = r.message.status;
+        if (isConfirmed(m)) persistHistory();
+        drawMessages({ pin: true });
+        schedulePoll(1500);
+        return;
+      }
       m.status = "failed";
-      drawMessages();
+      if (isConfirmed(m)) persistHistory();
+      drawMessages({ pin: true });
       handleError(r);
     });
   }
@@ -600,14 +803,22 @@
     if (polling || mode !== "chat" || !token) return;
     polling = true;
     var payload = { token: token };
+    // The first poll always omits after_id so statuses refresh and other devices merge in.
     if (!first && lastId) payload.after_id = lastId;
     api("kid-chat-poll", payload).then(function (r) {
       polling = false;
       if (r.ok && r.messages) {
         if (typeof r.stars === "number") setStars(r.stars);
-        var added = merge(r.messages);
-        if (isOpen) drawMessages();
-        else if (added && !first) { unread += added; badge.textContent = String(unread); badge.hidden = false; }
+        var incoming = Array.isArray(r.messages) ? r.messages : [];
+        var before = messageViewKey();
+        var merged = merge(incoming);
+        if (isOpen && list) {
+          if (messageViewKey() !== before) drawMessages({ arrived: merged.grew });
+        } else if (merged.added && !first) {
+          unread += merged.added;
+          badge.textContent = String(unread);
+          badge.hidden = false;
+        }
         if (first && isOpen) focusInput();
       } else if (r.error === "no_passcode_yet") {
         if (isOpen) showAskGrownUp(); else { mode = "idle"; token = null; save("token", null); }
@@ -655,8 +866,12 @@
     /* No address, or chat turned off in settings: do not show the bubble. */
     if (user.chat === false || !cfg.functionsUrl || !KID) return;
     document.body.appendChild(root);
-    // Returning kid with a saved token: check quietly for replies so the bubble can show a badge.
-    if (token && cfg.functionsUrl && KID) { mode = "chat"; poll(true); }
+    // Returning kid with a saved token: show saved messages immediately, then refresh from the server.
+    if (token && cfg.functionsUrl && KID && mode !== "chat") {
+      mode = "chat";
+      restoreHistory();
+      poll(true);
+    }
   }
   if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
 
