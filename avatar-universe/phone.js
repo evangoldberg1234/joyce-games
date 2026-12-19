@@ -3,50 +3,59 @@
   var store = window.AUStore;
   var draw = window.AUDraw;
   var ui = window.AUUI;
+  var voicesApi = window.AUPhoneVoice;
 
   var PRETEND_PALS = [
     {
       id: "pal-gumdrop", name: "Gumdrop", portrait: "preset-star", worldNumber: "201", pretend: true,
       greeting: "Hi! My candy planet smells like frosting!",
-      voice: { pitch: 1.36, rate: 1.06 },
       replies: {
         wave: "Hi hi! I'm waving a giant lollipop at you!",
         laugh: "Hee hee! You just made the gumdrops bounce!",
         heart: "Aww, sending you a sparkly marshmallow heart!",
-        star: "Yay! A golden sugar star just for you!"
+        star: "Yay! A golden sugar star just for you!",
+        whatsup: "I'm stacking gumdrops into a frosting tower!",
+        play: "Yes! Race you to the candy moon!",
+        secret: "The frosting rain is made of sprinkles. Don't tell!"
       }
     },
     {
       id: "pal-crystal", name: "Crystal", portrait: "preset-moon", worldNumber: "202", pretend: true,
       greeting: "Hello! Come explore my crystal cave!",
-      voice: { pitch: 1.22, rate: 0.96 },
       replies: {
         wave: "Hello friend! The crystals shimmer when you wave.",
         laugh: "Oh, that echoes so nicely in my cave!",
         heart: "Sending a glowing rainbow crystal heart!",
-        star: "Here is a bright starstone from my planet."
+        star: "Here is a bright starstone from my planet.",
+        whatsup: "I'm sorting glowing crystals by color.",
+        play: "Let's hunt for the hidden moon crystal!",
+        secret: "If you tap a blue crystal, it hums a song."
       }
     },
     {
       id: "pal-comet", name: "Comet", portrait: "preset-pilot", worldNumber: "203", pretend: true,
       greeting: "Zoom! Ready for a Cloud Hopper race?",
-      voice: { pitch: 1.08, rate: 1.16 },
       replies: {
         wave: "Whoosh! High-five from orbit!",
         laugh: "Haha, I almost did a flip in my spacesuit!",
         heart: "Roger that! Big cosmic heart received!",
-        star: "Zoom zoom! Ten bonus rocket stars for you!"
+        star: "Zoom zoom! Ten bonus rocket stars for you!",
+        whatsup: "Fueling up for a Cloud Hopper lap!",
+        play: "You're on! Last one to the rings buys moon snacks!",
+        secret: "My ship can do a silent loop if you hold still."
       }
     },
     {
       id: "pal-moss", name: "Moss", portrait: "preset-flower", worldNumber: "204", pretend: true,
-      greeting: "Hi friend! I planted glowing flowers!",
-      voice: { pitch: 0.95, rate: 0.93 },
+      greeting: "Howzit! I planted glowing flowers. Lekker, right?",
       replies: {
-        wave: "Hello there! Even the pine trees are waving back.",
-        laugh: "That made a tiny squirrel giggle beside me.",
-        heart: "Sending a warm garden heart full of sunshine.",
-        star: "You earned a cozy firefly star tonight."
+        wave: "Howzit! Even the pine trees are waving back.",
+        laugh: "Ha! That's lekker funny, ja totally!",
+        heart: "Ja, sending a warm garden heart. Lekker!",
+        star: "You earned a firefly star. Howzit, superstar!",
+        whatsup: "Just watering the glowing flowers. Howzit with you?",
+        play: "Ja, totally! Let's race through the fern maze!",
+        secret: "The fireflies blink lekker when you whisper. Howzit cool?"
       }
     }
   ];
@@ -64,6 +73,11 @@
     { id: "heart", label: "💖 Heart", burst: "💖", line: "Sending you a big heart!" },
     { id: "star", label: "⭐ Star", burst: "⭐", line: "You get a shiny gold star!" }
   ];
+  var TALKS = [
+    { id: "whatsup", label: "What's up?", burst: "💬", line: "Just hanging out on my planet!" },
+    { id: "play", label: "Wanna play?", burst: "🎮", line: "Yes! Pick a game and I'll meet you there!" },
+    { id: "secret", label: "Secret?", burst: "🤫", line: "Okay, but you have to keep it. My planet hums at night." }
+  ];
 
   var phone = null;
   var callLayer = null;
@@ -72,9 +86,24 @@
   var dial = "";
   var voiceEnabled = true;
   var currentSpeechText = "";
+  var cachedVoices = [];
+  var speechUnlocked = false;
 
   function hasSpeech() {
     return typeof window !== "undefined" && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function";
+  }
+
+  function refreshVoices() {
+    if (!hasSpeech()) {
+      cachedVoices = [];
+      return cachedVoices;
+    }
+    try {
+      cachedVoices = window.speechSynthesis.getVoices() || [];
+    } catch (err) {
+      cachedVoices = [];
+    }
+    return cachedVoices;
   }
 
   function stopSpeaking() {
@@ -82,43 +111,55 @@
     try { window.speechSynthesis.cancel(); } catch (err) { /* ignore */ }
   }
 
-  function voiceForProfile(profile) {
-    if (profile && profile.voice) return profile.voice;
-    var name = String((profile && profile.name) || "Friend");
-    var hash = 0;
-    for (var i = 0; i < name.length; i++) hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0;
-    var p = 0.96 + (Math.abs(hash) % 36) / 100;
-    var r = 0.96 + (Math.abs(hash >> 4) % 18) / 100;
-    return { pitch: p, rate: r };
+  function mutedNow() {
+    return !!(window.AUSfx && window.AUSfx.isMuted && window.AUSfx.isMuted());
   }
 
-  function pickVoice() {
-    if (!hasSpeech()) return null;
-    try {
-      var list = window.speechSynthesis.getVoices() || [];
-      for (var i = 0; i < list.length; i++) {
-        if (/^en(-|_|$)/i.test(list[i].lang || "") && list[i].localService) return list[i];
-      }
-      for (var j = 0; j < list.length; j++) {
-        if (/^en(-|_|$)/i.test(list[j].lang || "")) return list[j];
-      }
-    } catch (err) { /* ignore */ }
+  function tuneForProfile(profile) {
+    if (voicesApi && voicesApi.tuneFor) {
+      return voicesApi.tuneFor(profile && profile.id, profile && profile.name);
+    }
+    return { accent: "en-US", pitch: 1.05, rate: 1, slot: 0 };
+  }
+
+  function pickVoiceFor(profile) {
+    var tune = tuneForProfile(profile);
+    var list = cachedVoices.length ? cachedVoices : refreshVoices();
+    if (voicesApi && voicesApi.pickVoice) return voicesApi.pickVoice(list, tune.accent, tune.slot);
     return null;
   }
 
-  /* Speaks ONLY from an explicit user tap — never called automatically on connect! */
+  function unlockSpeech() {
+    if (!hasSpeech()) return;
+    refreshVoices();
+    try {
+      if (window.speechSynthesis.resume) window.speechSynthesis.resume();
+      var warm = new window.SpeechSynthesisUtterance(" ");
+      warm.volume = 0;
+      warm.rate = 2;
+      warm.pitch = 1;
+      warm.lang = "en-US";
+      var silent = voicesApi && voicesApi.pickVoice ? voicesApi.pickVoice(cachedVoices, "en-US", 0) : null;
+      if (silent) warm.voice = silent;
+      window.speechSynthesis.speak(warm);
+      speechUnlocked = true;
+    } catch (err) { /* ignore unlock errors */ }
+  }
+
+  /* Speaks after a tap unlocks the engine. Never used on page load. */
   function speakReply(profile, text, artNode) {
     if (!hasSpeech() || !text) return;
-    if (window.AUSfx && window.AUSfx.isMuted && window.AUSfx.isMuted()) return;
+    if (mutedNow()) return;
     stopSpeaking();
     try {
       var utter = new window.SpeechSynthesisUtterance(text);
-      var cfg = voiceForProfile(profile);
-      utter.pitch = cfg.pitch;
-      utter.rate = cfg.rate;
+      var tune = tuneForProfile(profile);
+      var chosen = pickVoiceFor(profile);
+      utter.pitch = tune.pitch;
+      utter.rate = tune.rate;
       utter.volume = 0.95;
-      var v = pickVoice();
-      if (v) utter.voice = v;
+      utter.lang = voicesApi && voicesApi.utterLang ? voicesApi.utterLang(chosen, tune.accent) : (tune.accent || "en-US");
+      if (chosen) utter.voice = chosen;
       if (artNode) {
         utter.onstart = function () { artNode.classList.add("is-speaking"); };
         utter.onend = function () { artNode.classList.remove("is-speaking"); };
@@ -126,6 +167,11 @@
       }
       window.speechSynthesis.speak(utter);
     } catch (err) { /* ignore unsupported speech errors */ }
+  }
+
+  function maybeSpeak(profile, text, artNode) {
+    if (!voiceEnabled) return;
+    speakReply(profile, text, artNode);
   }
 
   function label(profile) {
@@ -177,7 +223,7 @@
 
   function startRing() {
     silence();
-    if (window.AUSfx && window.AUSfx.isMuted && window.AUSfx.isMuted()) return;
+    if (mutedNow()) return;
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     var ctx = new AudioCtx();
@@ -242,8 +288,13 @@
     callLayer = null;
   }
 
+  function replyLine(profile, item) {
+    return (profile.replies && profile.replies[item.id]) || item.line;
+  }
+
   function showCall(profile) {
     hangUp();
+    unlockSpeech();
     startRing();
     callLayer = document.createElement("div");
     callLayer.className = "au-call";
@@ -262,6 +313,7 @@
 
     var bubble = ui.el("p", "au-call-bubble", "Ringing…");
     var voiceBar = ui.el("div", "au-call-voice-bar");
+    var talks = ui.el("div", "au-actions au-call-talks");
     var emotes = ui.el("div", "au-actions au-call-emotes");
 
     body.appendChild(badge);
@@ -270,6 +322,7 @@
     body.appendChild(stage);
     body.appendChild(bubble);
     if (hasSpeech()) body.appendChild(voiceBar);
+    body.appendChild(talks);
     body.appendChild(emotes);
 
     var bar = ui.el("div", "au-modal-bar");
@@ -280,6 +333,31 @@
     callLayer.appendChild(body);
     callLayer.appendChild(bar);
     document.body.appendChild(callLayer);
+
+    function paintLiveLine(line, burst) {
+      currentSpeechText = line;
+      bubble.textContent = line;
+      spawnBurst(stage, burst || "✨");
+    }
+
+    function bindReplyButtons(list, parent, kind) {
+      var i;
+      for (i = 0; i < list.length; i++) {
+        (function (item) {
+          var b = ui.btn("au-btn " + (kind === "talk" ? "au-talk-btn" : "au-emote-btn"), item.label);
+          b.addEventListener("click", function () {
+            if (window.AUSfx) window.AUSfx.play("emote");
+            art.className = "au-profile-art au-call-art";
+            void art.offsetWidth;
+            art.className = "au-profile-art au-call-art is-waving";
+            var line = replyLine(profile, item);
+            paintLiveLine(line, item.burst);
+            maybeSpeak(profile, line, art);
+          });
+          parent.appendChild(b);
+        })(list[i]);
+      }
+    }
 
     ringTimer = window.setTimeout(function () {
       ringTimer = 0;
@@ -293,9 +371,10 @@
       currentSpeechText = greeting;
       bubble.textContent = greeting;
       spawnBurst(stage, "✨");
+      maybeSpeak(profile, greeting, art);
 
       if (hasSpeech()) {
-        var hearBtn = ui.btn("au-btn au-voice-btn", "🗣️ Hear " + profile.name);
+        var hearBtn = ui.btn("au-btn au-voice-btn", "🔊 Hear " + profile.name);
         hearBtn.setAttribute("aria-label", "Hear " + profile.name + " speak this reply");
         hearBtn.addEventListener("click", function () {
           speakReply(profile, currentSpeechText || greeting, art);
@@ -313,26 +392,8 @@
         voiceBar.appendChild(autoReplyVoice);
       }
 
-      var i;
-      for (i = 0; i < EMOTES.length; i++) {
-        (function (emote) {
-          var b = ui.btn("au-btn au-emote-btn", emote.label);
-          b.addEventListener("click", function () {
-            if (window.AUSfx) window.AUSfx.play("emote");
-            art.className = "au-profile-art au-call-art";
-            void art.offsetWidth;
-            art.className = "au-profile-art au-call-art is-waving";
-            var replyLine = (profile.replies && profile.replies[emote.id]) || emote.line;
-            currentSpeechText = replyLine;
-            bubble.textContent = replyLine;
-            spawnBurst(stage, emote.burst);
-            if (voiceEnabled && hasSpeech()) {
-              speakReply(profile, replyLine, art);
-            }
-          });
-          emotes.appendChild(b);
-        })(EMOTES[i]);
-      }
+      bindReplyButtons(TALKS, talks, "talk");
+      bindReplyButtons(EMOTES, emotes, "emote");
     }, 1150);
   }
 
@@ -415,6 +476,7 @@
   function open() {
     if (phone) return;
     if (window.AUSfx) window.AUSfx.play("tap");
+    refreshVoices();
     dial = "";
     phone = document.createElement("div");
     phone.className = "au-modal au-phone";
@@ -432,6 +494,14 @@
     if (!btn) return;
     btn.setAttribute("aria-label", "World Phone, pretend calls only");
     btn.addEventListener("click", open);
+    refreshVoices();
+    if (hasSpeech()) {
+      if (window.speechSynthesis.addEventListener) {
+        window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+    }
   }
 
   document.addEventListener("visibilitychange", function () {
@@ -443,6 +513,10 @@
     mount: mount,
     open: open,
     call: showCall,
-    hangUp: hangUp
+    hangUp: hangUp,
+    pickVoice: function (accent, slot) {
+      return voicesApi ? voicesApi.pickVoice(refreshVoices(), accent, slot) : null;
+    },
+    speechUnlocked: function () { return speechUnlocked; }
   };
 })();
