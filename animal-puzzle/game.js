@@ -1,888 +1,999 @@
-// Animal Puzzle: Sudoku rules with crossword animal clues.
-// Letters and numbers share the grid. On a clue line, the letters
-// spell the animal in order. Numbers sit in the other boxes.
-(function () {
-  var SOLVED_KEY = "joyce-animal-solved";
-  var PROGRESS_KEY = "joyce-animal-progress";
-  var HOWTO_KEY = "joyce-animal-howto";
+/* Animal Puzzle — 3D Storybook Wooden Meadow controller.
+   Preserves puzzles.js, JoyceBrainBreaks, KidsStars hint spending, JoyceStyle,
+   and localStorage keys. */
 
-  var app = document.getElementById("app");
-  var howtoBtn = document.getElementById("howto-btn");
+import { MeadowStage3D } from "./meadow3d.js";
+import * as SFX from "./sfx.js";
 
-  var screen = "pick";
-  var howtoOpen = false;
-  var levelIndex = 0;
-  var cells = [];
-  var selected = null;
-  var message = "Tap a box. Then tap a letter or a number.";
-  var justSolved = false;
-  var levelEnding = false;
-  var hintFlash = null;
-  var hintTimer = 0;
-  var hintBusy = false;
+const SOLVED_KEY = "joyce-animal-solved";
+const PROGRESS_KEY = "joyce-animal-progress";
+const HOWTO_KEY = "joyce-animal-howto";
 
-  function afterLevel(won, next) {
-    if (levelEnding) return;
-    levelEnding = true;
-    justSolved = false;
-    var level = levelIndex + 1;
-    function go() {
-      levelEnding = false;
-      next();
-    }
-    if (!window.JoyceBrainBreaks || !JoyceBrainBreaks.levelEnd) {
-      go();
-      return;
-    }
-    JoyceBrainBreaks.levelEnd({ won: !!won, level: level }).then(go, go);
-  }
+const mainEl = document.getElementById("app");
+const meadowCanvas = document.getElementById("meadow-canvas");
+const stageBadge = document.getElementById("ap-stage-badge");
+const stageSub = document.getElementById("ap-stage-sub");
+const pickerShell = document.getElementById("ap-picker-shell");
+const boardShell = document.getElementById("ap-board-shell");
+const controlsShell = document.getElementById("ap-controls-shell");
+const modalRoot = document.getElementById("ap-modal-root");
+const howtoBtn = document.getElementById("howto-btn");
+const sfxBtn = document.getElementById("ap-sfx-btn");
 
+let screen = "pick";
+let howtoOpen = false;
+let levelIndex = 0;
+let cells = [];
+let selected = null;
+let activeClueKey = null;
+let lastPlacedIndex = -1;
+let message = "Tap an empty wooden tile, then tap a letter or number.";
+let statusTone = "";
+let justSolved = false;
+let hideWin = false;
+let levelEnding = false;
+let hintFlash = null;
+let hintTimer = 0;
+let hintBusy = false;
+let meadow3d = null;
+
+const ALL_PUZZLES = typeof PUZZLES !== "undefined" ? PUZZLES : [];
+
+function puzzle() {
+  return ALL_PUZZLES[levelIndex];
+}
+
+function safeSet(key, value) {
   try {
-    if (!localStorage.getItem(HOWTO_KEY)) {
-      howtoOpen = true;
-    }
-  } catch (err) {
-    howtoOpen = true;
+    localStorage.setItem(key, value);
+  } catch (_) {}
+}
+
+function loadSolved() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SOLVED_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch (_) {
+    return [];
   }
+}
 
-  howtoBtn.addEventListener("click", function () {
-    howtoOpen = true;
-    render();
-  });
-
-  function puzzle() {
-    return PUZZLES[levelIndex];
+function markSolved(id) {
+  const done = loadSolved();
+  if (done.indexOf(id) === -1) {
+    done.push(id);
+    safeSet(SOLVED_KEY, JSON.stringify(done));
   }
+}
 
-  function safeSet(key, value) {
-    try {
-      localStorage.setItem(key, value);
-    } catch (err) {
-      /* Private browsing can block storage. The game still plays. */
-    }
+function loadProgress(id) {
+  try {
+    const all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+    const saved = all[id];
+    return Array.isArray(saved) ? saved : null;
+  } catch (_) {
+    return null;
   }
+}
 
-  function loadSolved() {
-    try {
-      var raw = JSON.parse(localStorage.getItem(SOLVED_KEY) || "[]");
-      return Array.isArray(raw) ? raw : [];
-    } catch (err) {
-      return [];
-    }
+function saveProgress() {
+  const current = puzzle();
+  let all = {};
+  try {
+    all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
+  } catch (_) {
+    all = {};
   }
-
-  function markSolved(id) {
-    var done = loadSolved();
-    if (done.indexOf(id) === -1) {
-      done.push(id);
-      safeSet(SOLVED_KEY, JSON.stringify(done));
-    }
+  if (isSolved(current, cells)) {
+    delete all[current.id];
+  } else {
+    all[current.id] = cells.slice();
   }
+  safeSet(PROGRESS_KEY, JSON.stringify(all));
+}
 
-  function loadProgress(id) {
-    try {
-      var all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
-      var saved = all[id];
-      return Array.isArray(saved) ? saved : null;
-    } catch (err) {
-      return null;
-    }
+function afterLevel(won, next) {
+  if (levelEnding) return;
+  levelEnding = true;
+  justSolved = false;
+  hideWin = false;
+  const level = levelIndex + 1;
+  function go() {
+    levelEnding = false;
+    next();
   }
-
-  function saveProgress() {
-    var current = puzzle();
-    var all = {};
-    try {
-      all = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "{}");
-    } catch (err) {
-      all = {};
-    }
-    if (isSolved(current, cells)) {
-      delete all[current.id];
-    } else {
-      all[current.id] = cells.slice();
-    }
-    safeSet(PROGRESS_KEY, JSON.stringify(all));
+  if (!window.JoyceBrainBreaks || !window.JoyceBrainBreaks.levelEnd) {
+    go();
+    return;
   }
+  window.JoyceBrainBreaks.levelEnd({ won: !!won, level }).then(go, go);
+}
 
-  function isGiven(current, index) {
-    return current.givens[index] !== "";
+function isGiven(current, index) {
+  return current.givens[index] !== "";
+}
+
+function letterOrderOk(values, word) {
+  const letters = {};
+  for (let i = 0; i < word.length; i++) {
+    letters[word.charAt(i)] = true;
   }
-
-  function letterOrderOk(values, word) {
-    var letters = {};
-    for (var i = 0; i < word.length; i++) {
-      letters[word.charAt(i)] = true;
+  function can(pos, wordIndex) {
+    if (pos === values.length) return wordIndex === word.length;
+    const cell = values[pos];
+    if (!cell) {
+      if (can(pos + 1, wordIndex)) return true;
+      return wordIndex < word.length && can(pos + 1, wordIndex + 1);
     }
-
-    function can(pos, wordIndex) {
-      if (pos === values.length) {
-        return wordIndex === word.length;
+    if (letters[cell]) {
+      if (wordIndex < word.length && cell === word.charAt(wordIndex)) {
+        return can(pos + 1, wordIndex + 1);
       }
-      var cell = values[pos];
-      if (!cell) {
-        if (can(pos + 1, wordIndex)) {
-          return true;
-        }
-        return wordIndex < word.length && can(pos + 1, wordIndex + 1);
-      }
-      if (letters[cell]) {
-        if (wordIndex < word.length && cell === word.charAt(wordIndex)) {
-          return can(pos + 1, wordIndex + 1);
-        }
-        return false;
-      }
-      return can(pos + 1, wordIndex);
+      return false;
     }
-
-    return can(0, 0);
+    return can(pos + 1, wordIndex);
   }
+  return can(0, 0);
+}
 
-  function clueIndexes(current, clue) {
-    var list = [];
-    var i;
-    if (clue.dir === "row") {
-      for (i = 0; i < current.size; i++) {
-        list.push(clue.index * current.size + i);
-      }
-    } else {
-      for (i = 0; i < current.size; i++) {
-        list.push(i * current.size + clue.index);
-      }
+function clueIndexes(current, clue) {
+  const list = [];
+  if (clue.dir === "row") {
+    for (let i = 0; i < current.size; i++) list.push(clue.index * current.size + i);
+  } else {
+    for (let i = 0; i < current.size; i++) list.push(i * current.size + clue.index);
+  }
+  return list;
+}
+
+function lineValues(current, indexList, grid) {
+  return indexList.map((idx) => grid[idx] || "");
+}
+
+function isClueComplete(current, clue, grid) {
+  const idxs = clueIndexes(current, clue);
+  const vals = lineValues(current, idxs, grid);
+  if (vals.some((v) => !v)) return false;
+  const seen = new Set(vals);
+  if (seen.size !== current.size) return false;
+  return letterOrderOk(vals, current.word);
+}
+
+function completedUnitsCount(current, grid) {
+  const n = current.size;
+  let units = 0;
+  function checkList(idxs) {
+    const seen = new Set();
+    for (const idx of idxs) {
+      if (!grid[idx]) return false;
+      seen.add(grid[idx]);
     }
-    return list;
+    return seen.size === n;
   }
+  for (let r = 0; r < n; r++) {
+    const row = [];
+    for (let c = 0; c < n; c++) row.push(r * n + c);
+    if (checkList(row)) units++;
+  }
+  for (let c = 0; c < n; c++) {
+    const col = [];
+    for (let r = 0; r < n; r++) col.push(r * n + c);
+    if (checkList(col)) units++;
+  }
+  for (let br = 0; br < n; br += current.boxRows) {
+    for (let bc = 0; bc < n; bc += current.boxCols) {
+      const box = [];
+      for (let r = br; r < br + current.boxRows; r++) {
+        for (let c = bc; c < bc + current.boxCols; c++) box.push(r * n + c);
+      }
+      if (checkList(box)) units++;
+    }
+  }
+  return units;
+}
 
-  function lineValues(current, indexList, grid) {
-    return indexList.map(function (index) {
-      return grid[index] || "";
+function conflicts(current, grid) {
+  const bad = {};
+  const size = current.size;
+
+  function markDuplicates(indexes) {
+    const groups = {};
+    indexes.forEach((index) => {
+      const value = grid[index];
+      if (!value) return;
+      if (!groups[value]) groups[value] = [];
+      groups[value].push(index);
     });
-  }
-
-  function conflicts(current, grid) {
-    var bad = {};
-    var size = current.size;
-
-    function markDuplicates(indexes) {
-      var groups = {};
-      indexes.forEach(function (index) {
-        var value = grid[index];
-        if (!value) {
-          return;
-        }
-        if (!groups[value]) {
-          groups[value] = [];
-        }
-        groups[value].push(index);
-      });
-      Object.keys(groups).forEach(function (value) {
-        if (groups[value].length > 1) {
-          groups[value].forEach(function (index) {
-            bad[index] = "match";
-          });
-        }
-      });
-    }
-
-    var r;
-    var c;
-    for (r = 0; r < size; r++) {
-      var row = [];
-      for (c = 0; c < size; c++) {
-        row.push(r * size + c);
-      }
-      markDuplicates(row);
-    }
-    for (c = 0; c < size; c++) {
-      var col = [];
-      for (r = 0; r < size; r++) {
-        col.push(r * size + c);
-      }
-      markDuplicates(col);
-    }
-    var br;
-    var bc;
-    for (br = 0; br < size; br += current.boxRows) {
-      for (bc = 0; bc < size; bc += current.boxCols) {
-        var box = [];
-        for (r = br; r < br + current.boxRows; r++) {
-          for (c = bc; c < bc + current.boxCols; c++) {
-            box.push(r * size + c);
-          }
-        }
-        markDuplicates(box);
-      }
-    }
-
-    var orderBroken = false;
-    current.clues.forEach(function (clue) {
-      var indexes = clueIndexes(current, clue);
-      var values = lineValues(current, indexes, grid);
-      if (!letterOrderOk(values, current.word)) {
-        orderBroken = true;
-        indexes.forEach(function (index) {
-          var value = grid[index];
-          if (value && current.word.indexOf(value) !== -1) {
-            bad[index] = bad[index] || "order";
-          }
+    Object.keys(groups).forEach((value) => {
+      if (groups[value].length > 1) {
+        groups[value].forEach((index) => {
+          bad[index] = "match";
         });
       }
     });
-
-    return { bad: bad, orderBroken: orderBroken };
   }
 
-  function isSolved(current, grid) {
-    for (var i = 0; i < current.solution.length; i++) {
-      if (grid[i] !== current.solution[i]) {
-        return false;
+  for (let r = 0; r < size; r++) {
+    const row = [];
+    for (let c = 0; c < size; c++) row.push(r * size + c);
+    markDuplicates(row);
+  }
+  for (let c = 0; c < size; c++) {
+    const col = [];
+    for (let r = 0; r < size; r++) col.push(r * size + c);
+    markDuplicates(col);
+  }
+  for (let br = 0; br < size; br += current.boxRows) {
+    for (let bc = 0; bc < size; bc += current.boxCols) {
+      const box = [];
+      for (let r = br; r < br + current.boxRows; r++) {
+        for (let c = bc; c < bc + current.boxCols; c++) box.push(r * size + c);
       }
+      markDuplicates(box);
     }
-    return true;
   }
 
-  function optionsFor(current, grid, index) {
-    var size = current.size;
-    var r = Math.floor(index / size);
-    var c = index % size;
-    var used = {};
-    var i;
-    for (i = 0; i < size; i++) {
-      if (grid[r * size + i]) {
-        used[grid[r * size + i]] = true;
-      }
-      if (grid[i * size + c]) {
-        used[grid[i * size + c]] = true;
-      }
-    }
-    var r0 = Math.floor(r / current.boxRows) * current.boxRows;
-    var c0 = Math.floor(c / current.boxCols) * current.boxCols;
-    var rr;
-    var cc;
-    for (rr = r0; rr < r0 + current.boxRows; rr++) {
-      for (cc = c0; cc < c0 + current.boxCols; cc++) {
-        if (grid[rr * size + cc]) {
-          used[grid[rr * size + cc]] = true;
-        }
-      }
-    }
-    var opts = [];
-    current.symbols.forEach(function (symbol) {
-      if (used[symbol]) {
-        return;
-      }
-      grid[index] = symbol;
-      var ok = true;
-      current.clues.forEach(function (clue) {
-        if (!ok) {
-          return;
-        }
-        var onLine =
-          (clue.dir === "row" && clue.index === r) ||
-          (clue.dir === "col" && clue.index === c);
-        if (!onLine) {
-          return;
-        }
-        var indexes = clueIndexes(current, clue);
-        if (!letterOrderOk(lineValues(current, indexes, grid), current.word)) {
-          ok = false;
+  let orderBroken = false;
+  current.clues.forEach((clue) => {
+    const indexes = clueIndexes(current, clue);
+    const values = lineValues(current, indexes, grid);
+    if (!letterOrderOk(values, current.word)) {
+      orderBroken = true;
+      indexes.forEach((index) => {
+        const value = grid[index];
+        if (value && current.word.indexOf(value) !== -1) {
+          bad[index] = bad[index] || "order";
         }
       });
-      grid[index] = "";
-      if (ok) {
-        opts.push(symbol);
-      }
+    }
+  });
+
+  return { bad, orderBroken };
+}
+
+function isSolved(current, grid) {
+  for (let i = 0; i < current.solution.length; i++) {
+    if (grid[i] !== current.solution[i]) return false;
+  }
+  return true;
+}
+
+function optionsFor(current, grid, index) {
+  const size = current.size;
+  const r = Math.floor(index / size);
+  const c = index % size;
+  const used = {};
+  for (let i = 0; i < size; i++) {
+    if (grid[r * size + i]) used[grid[r * size + i]] = true;
+    if (grid[i * size + c]) used[grid[i * size + c]] = true;
+  }
+  const r0 = Math.floor(r / current.boxRows) * current.boxRows;
+  const c0 = Math.floor(c / current.boxCols) * current.boxCols;
+  for (let rr = r0; rr < r0 + current.boxRows; rr++) {
+    for (let cc = c0; cc < c0 + current.boxCols; cc++) {
+      if (grid[rr * size + cc]) used[grid[rr * size + cc]] = true;
+    }
+  }
+  const opts = [];
+  current.symbols.forEach((symbol) => {
+    if (used[symbol]) return;
+    grid[index] = symbol;
+    let ok = true;
+    current.clues.forEach((clue) => {
+      if (!ok) return;
+      const onLine =
+        (clue.dir === "row" && clue.index === r) ||
+        (clue.dir === "col" && clue.index === c);
+      if (!onLine) return;
+      const indexes = clueIndexes(current, clue);
+      if (!letterOrderOk(lineValues(current, indexes, grid), current.word)) ok = false;
     });
-    return opts;
-  }
+    grid[index] = "";
+    if (ok) opts.push(symbol);
+  });
+  return opts;
+}
 
-  function startLevel(index) {
-    launchLevel(index);
+function progressRatio(current, grid) {
+  let blanks = 0;
+  let filled = 0;
+  for (let i = 0; i < current.givens.length; i++) {
+    if (!current.givens[i]) {
+      blanks++;
+      if (grid[i]) filled++;
+    }
   }
+  return blanks ? filled / blanks : 1;
+}
 
-  function launchLevel(index) {
-    levelIndex = index;
-    var current = puzzle();
-    var saved = loadProgress(current.id);
-    if (saved && saved.length === current.solution.length) {
-      cells = saved.slice();
-    } else {
-      cells = current.givens.slice();
-    }
-    selected = null;
-    justSolved = false;
-    clearFlash();
-    message = isSolved(current, cells)
-      ? "You already solved this one!"
-      : "Tap a box. Then tap a letter or a number.";
-    screen = "play";
-    render();
-  }
-
-  function enterSymbol(symbol) {
-    var current = puzzle();
-    if (justSolved || isSolved(current, cells)) {
-      return;
-    }
-    if (selected === null) {
-      message = "Tap a box first.";
-      render();
-      return;
-    }
-    if (isGiven(current, selected)) {
-      message = "That box is a starter. Pick an empty one.";
-      render();
-      return;
-    }
-    cells[selected] = symbol;
-    var result = conflicts(current, cells);
-    var hasBad = Object.keys(result.bad).length > 0;
-    if (hasBad && result.orderBroken) {
-      message = "Read the letters in order. They spell " + current.word + ".";
-    } else if (hasBad) {
-      message = "Two boxes match. Try a new one.";
-    } else if (symbol === current.solution[selected]) {
-      message = "Nice!";
-    } else {
-      message = "Keep going!";
-    }
-    afterMove(current);
-  }
-
-  function erase() {
-    var current = puzzle();
-    if (justSolved || isSolved(current, cells)) {
-      return;
-    }
-    if (selected === null) {
-      message = "Tap a box first.";
-      render();
-      return;
-    }
-    if (isGiven(current, selected)) {
-      message = "That box is a starter. Pick an empty one.";
-      render();
-      return;
-    }
-    cells[selected] = "";
-    message = "That box is empty now.";
-    afterMove(current);
-  }
-
-  function afterMove(current) {
-    if (isSolved(current, cells)) {
-      justSolved = true;
-      message = "";
-      markSolved(current.id);
-      burst();
-    }
-    saveProgress();
-    render();
-  }
-
-  function hintIndex(current) {
-    var empties = [];
-    var i;
-    for (i = 0; i < cells.length; i++) {
-      if (!cells[i]) empties.push(i);
-    }
-    if (!empties.length) return null;
-    for (i = 0; i < empties.length; i++) {
-      if (optionsFor(current, cells, empties[i]).length === 1) return empties[i];
-    }
-    var onClue = {};
-    current.clues.forEach(function (clue) {
-      clueIndexes(current, clue).forEach(function (index) {
-        onClue[index] = true;
-      });
-    });
-    for (i = 0; i < empties.length; i++) {
-      if (onClue[empties[i]]) return empties[i];
-    }
-    return empties[0];
-  }
-
-  function clearFlash() {
-    window.clearTimeout(hintTimer);
-    hintFlash = null;
-  }
-
-  function showFlash(index, symbol) {
-    clearFlash();
-    hintFlash = { index: index, symbol: symbol };
-    var left = starsOn() && window.KidsStars ? KidsStars.lastBalance() : null;
-    message = "Watch the glowing box!" + (left == null ? "" : " Stars left: " + left + ".");
-    render();
-    hintTimer = window.setTimeout(function () {
-      if (!hintFlash || hintFlash.index !== index) return;
-      hintFlash = null;
-      message = "That box can be " + symbol + ".";
-      render();
-    }, 1300);
-  }
-
-  function starsOn() {
-    var feats = window.KIDS_SETTINGS && window.KIDS_SETTINGS.features;
-    if (feats) return !!feats.stars;
-    var cfg = window.KIDS_CHAT || {};
-    return !!String(cfg.functionsUrl || "") && cfg.stars !== false;
-  }
-
-  function hintCost() {
-    var prices = window.KIDS_SETTINGS && window.KIDS_SETTINGS.starPrices;
-    if (prices && typeof prices.animalPuzzleHint === "number") return prices.animalPuzzleHint;
-    if (window.KidsStars && typeof KidsStars.HINT_COST === "number") return KidsStars.HINT_COST;
-    return 5;
-  }
-
-  function hintLabel() {
-    if (!starsOn()) return "Hint";
-    return "Hint (" + hintCost() + " stars)";
-  }
-
-  function childName() {
-    return (window.KIDS_CHAT && window.KIDS_CHAT.kidName) || "friend";
-  }
-
-  function tone(key, fallback, vars) {
-    if (window.JoyceStyle && typeof window.JoyceStyle.t === "function") {
-      return window.JoyceStyle.t(key, fallback, vars);
-    }
-    return fallback;
-  }
-
-  function hint() {
-    var current = puzzle();
-    if (hintBusy || justSolved || isSolved(current, cells)) return;
-    if (hintIndex(current) == null) return;
-    if (!starsOn()) {
-      var freeIndex = hintIndex(current);
-      if (freeIndex == null) return;
-      showFlash(freeIndex, current.solution[freeIndex]);
-      return;
-    }
-    if (!window.KidsStars) {
-      message = "Stars are waking up...";
-      render();
-      return;
-    }
-    hintBusy = true;
-    message = "Checking stars...";
-    render();
-    window.KidsStars.spend({ reason: "hint", item: "animal-puzzle" }).then(function (res) {
-      hintBusy = false;
-      if (res.ok) {
-        var index = hintIndex(puzzle());
-        if (index == null) return;
-        showFlash(index, puzzle().solution[index]);
-        return;
-      }
-      message = window.KidsStars.messageFor(res);
-      render();
-    });
-  }
-
-  function resetLevel() {
-    var current = puzzle();
+function launchLevel(index) {
+  levelIndex = index;
+  const current = puzzle();
+  const saved = loadProgress(current.id);
+  if (saved && saved.length === current.solution.length) {
+    cells = saved.slice();
+  } else {
     cells = current.givens.slice();
-    selected = null;
-    justSolved = false;
-    clearFlash();
-    message = "All clear. You can try again!";
-    saveProgress();
+  }
+  selected = null;
+  activeClueKey = null;
+  lastPlacedIndex = -1;
+  justSolved = false;
+  hideWin = false;
+  statusTone = "";
+  clearFlash();
+  message = isSolved(current, cells)
+    ? "You already solved " + current.title + "!"
+    : "Tap an empty tile, then tap a letter or number.";
+  screen = "play";
+  render();
+  if (meadow3d) {
+    meadow3d.setFocusAnimal(current.id, progressRatio(current, cells), loadSolved());
+    meadow3d.resize();
+    meadow3d.hopAnimal(current.id, "good");
+  }
+}
+
+function enterSymbol(symbol) {
+  const current = puzzle();
+  if (justSolved || isSolved(current, cells)) return;
+  if (selected === null) {
+    message = "Tap an empty tile first.";
+    statusTone = "";
     render();
+    return;
+  }
+  if (isGiven(current, selected)) {
+    message = "That carved tile is a starter. Pick an empty one.";
+    statusTone = "";
+    SFX.playClash();
+    if (meadow3d) meadow3d.hopAnimal(current.id, "oops");
+    render();
+    return;
   }
 
-  function burst() {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const prevWords = current.clues.filter((cl) => isClueComplete(current, cl, cells)).length;
+  const prevUnits = completedUnitsCount(current, cells);
+
+  cells[selected] = symbol;
+  lastPlacedIndex = selected;
+
+  const result = conflicts(current, cells);
+  const hasBad = Object.keys(result.bad).length > 0;
+  const nextWords = current.clues.filter((cl) => isClueComplete(current, cl, cells)).length;
+  const nextUnits = completedUnitsCount(current, cells);
+
+  if (isSolved(current, cells)) {
+    justSolved = true;
+    hideWin = false;
+    statusTone = "cheer";
+    message = current.emoji + " You solved " + current.title + "!";
+    markSolved(current.id);
+    SFX.playWin();
+    if (meadow3d) meadow3d.triggerWinParty(current.id);
+  } else if (hasBad && result.orderBroken) {
+    statusTone = "warn";
+    message = "Read the letters in order — they spell " + current.word + ".";
+    SFX.playClash();
+    if (meadow3d) meadow3d.hopAnimal(current.id, "oops");
+  } else if (hasBad) {
+    statusTone = "warn";
+    message = "Two tiles match in that line or box. Try another!";
+    SFX.playClash();
+    if (meadow3d) meadow3d.hopAnimal(current.id, "oops");
+  } else if (nextWords > prevWords) {
+    statusTone = "cheer";
+    message = current.emoji + " Awesome! You spelled " + current.word + "!";
+    SFX.playWordDone();
+    if (meadow3d) {
+      meadow3d.setFocusAnimal(current.id, progressRatio(current, cells), loadSolved());
+      meadow3d.hopAnimal(current.id, "word");
+    }
+  } else if (nextUnits > prevUnits) {
+    statusTone = "cheer";
+    message = "Yay! Line or box complete!";
+    SFX.playUnitDone();
+    if (meadow3d) {
+      meadow3d.setFocusAnimal(current.id, progressRatio(current, cells), loadSolved());
+      meadow3d.hopAnimal(current.id, "unit");
+    }
+  } else {
+    statusTone = "";
+    message = symbol === current.solution[selected] ? "Nice tile!" : "Keep going!";
+    SFX.playTile(current.symbols.indexOf(symbol));
+    if (meadow3d) {
+      meadow3d.setFocusAnimal(current.id, progressRatio(current, cells), loadSolved());
+      meadow3d.hopAnimal(current.id, "good");
+    }
+  }
+
+  saveProgress();
+  render();
+}
+
+function erase() {
+  const current = puzzle();
+  if (justSolved || isSolved(current, cells)) return;
+  if (selected === null) {
+    message = "Tap a tile first.";
+    statusTone = "";
+    render();
+    return;
+  }
+  if (isGiven(current, selected)) {
+    message = "That carved tile is a starter. Pick an empty one.";
+    statusTone = "";
+    SFX.playClash();
+    render();
+    return;
+  }
+  cells[selected] = "";
+  lastPlacedIndex = -1;
+  statusTone = "";
+  message = "Tile cleared.";
+  SFX.playErase();
+  saveProgress();
+  render();
+}
+
+function hintIndex(current) {
+  const empties = [];
+  for (let i = 0; i < cells.length; i++) {
+    if (!cells[i]) empties.push(i);
+  }
+  if (!empties.length) return null;
+  for (let i = 0; i < empties.length; i++) {
+    if (optionsFor(current, cells, empties[i]).length === 1) return empties[i];
+  }
+  const onClue = {};
+  current.clues.forEach((clue) => {
+    clueIndexes(current, clue).forEach((idx) => {
+      onClue[idx] = true;
+    });
+  });
+  for (let i = 0; i < empties.length; i++) {
+    if (onClue[empties[i]]) return empties[i];
+  }
+  return empties[0];
+}
+
+function clearFlash() {
+  window.clearTimeout(hintTimer);
+  hintFlash = null;
+}
+
+function showFlash(index, symbol) {
+  clearFlash();
+  hintFlash = { index, symbol };
+  selected = index;
+  const left = starsOn() && window.KidsStars ? window.KidsStars.lastBalance() : null;
+  statusTone = "cheer";
+  message = "Watch the glowing green tile!" + (left == null ? "" : " Stars left: " + left + ".");
+  SFX.playHint();
+  if (meadow3d) meadow3d.hopAnimal(puzzle().id, "unit");
+  render();
+  hintTimer = window.setTimeout(() => {
+    if (!hintFlash || hintFlash.index !== index) return;
+    hintFlash = null;
+    message = "That tile can be " + symbol + "!";
+    render();
+  }, 1400);
+}
+
+function starsOn() {
+  const feats = window.KIDS_SETTINGS && window.KIDS_SETTINGS.features;
+  if (feats) return !!feats.stars;
+  const cfg = window.KIDS_CHAT || {};
+  return !!String(cfg.functionsUrl || "") && cfg.stars !== false;
+}
+
+function hintCost() {
+  const prices = window.KIDS_SETTINGS && window.KIDS_SETTINGS.starPrices;
+  if (prices && typeof prices.animalPuzzleHint === "number") return prices.animalPuzzleHint;
+  if (window.KidsStars && typeof window.KidsStars.HINT_COST === "number") return window.KidsStars.HINT_COST;
+  return 5;
+}
+
+function hintLabel() {
+  if (!starsOn()) return "💡 Hint";
+  return "💡 Hint (" + hintCost() + "★)";
+}
+
+function childName() {
+  if (window.KIDS_SETTINGS && window.KIDS_SETTINGS.childName) return window.KIDS_SETTINGS.childName;
+  return (window.KIDS_CHAT && window.KIDS_CHAT.kidName) || "friend";
+}
+
+function tone(key, fallback, vars) {
+  if (window.JoyceStyle && typeof window.JoyceStyle.t === "function") {
+    return window.JoyceStyle.t(key, fallback, vars);
+  }
+  return fallback;
+}
+
+function hint() {
+  const current = puzzle();
+  if (hintBusy || justSolved || isSolved(current, cells)) return;
+  if (hintIndex(current) == null) return;
+  if (!starsOn()) {
+    const freeIdx = hintIndex(current);
+    if (freeIdx == null) return;
+    showFlash(freeIdx, current.solution[freeIdx]);
+    return;
+  }
+  if (!window.KidsStars) {
+    message = "Stars are waking up...";
+    render();
+    return;
+  }
+  hintBusy = true;
+  message = "Checking stars...";
+  render();
+  window.KidsStars.spend({ reason: "hint", item: "animal-puzzle" }).then((res) => {
+    hintBusy = false;
+    if (res.ok) {
+      const idx = hintIndex(puzzle());
+      if (idx == null) return;
+      showFlash(idx, puzzle().solution[idx]);
       return;
     }
-    var layer = document.createElement("div");
-    layer.className = "confetti";
-    var emojis = ["🐱", "🐶", "🦊", "🦉", "🐻", "🐸", "⭐", "🎉", "💙", "🌟"];
-    for (var i = 0; i < 22; i++) {
-      var bit = document.createElement("span");
-      bit.textContent = emojis[i % emojis.length];
-      bit.style.left = Math.random() * 100 + "%";
-      bit.style.animationDelay = Math.random() * 0.35 + "s";
-      bit.style.fontSize = 26 + Math.random() * 22 + "px";
-      layer.appendChild(bit);
-    }
-    document.body.appendChild(layer);
-    setTimeout(function () {
-      layer.remove();
-    }, 1800);
+    statusTone = "warn";
+    message = window.KidsStars.messageFor(res);
+    render();
+  });
+}
+
+function resetLevel() {
+  const current = puzzle();
+  cells = current.givens.slice();
+  selected = null;
+  lastPlacedIndex = -1;
+  justSolved = false;
+  hideWin = false;
+  statusTone = "";
+  clearFlash();
+  message = "Board cleared. Ready to try again!";
+  SFX.playErase();
+  saveProgress();
+  if (meadow3d) meadow3d.setFocusAnimal(current.id, 0, loadSolved());
+  render();
+}
+
+function openPicker() {
+  screen = "pick";
+  justSolved = false;
+  hideWin = false;
+  render();
+  if (meadow3d) {
+    meadow3d.setParadeMode(loadSolved());
+    meadow3d.resize();
   }
+}
 
-  function pillClass(difficulty) {
-    return "pill " + difficulty.toLowerCase();
-  }
+function renderPicker() {
+  const solved = loadSolved();
+  stageBadge.textContent = "🌿 Hi " + childName() + "! Tap an animal in the meadow";
+  stageSub.hidden = false;
+  stageSub.textContent = "⭐ " + solved.length + " / " + ALL_PUZZLES.length;
 
-  function renderPicker() {
-    var solved = loadSolved();
-    var intro = document.createElement("p");
-    intro.className = "picker-intro";
-    intro.textContent = "Hi " + childName() + "! Pick an animal.";
-    app.appendChild(intro);
+  pickerShell.innerHTML = "";
+  const grid = document.createElement("div");
+  grid.className = "ap-levels";
 
-    var grid = document.createElement("div");
-    grid.className = "levels";
-    PUZZLES.forEach(function (item, index) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.className = "level-card";
-      button.addEventListener("click", function () {
-        startLevel(index);
-      });
-
-      var emoji = document.createElement("span");
-      emoji.className = "level-emoji";
-      emoji.textContent = item.emoji;
-
-      var title = document.createElement("span");
-      title.className = "level-title";
-      title.textContent = item.title;
-
-      var pill = document.createElement("span");
-      pill.className = pillClass(item.difficulty);
-      pill.textContent = item.difficulty;
-
-      button.appendChild(emoji);
-      button.appendChild(title);
-      button.appendChild(pill);
-      if (solved.indexOf(item.id) !== -1) {
-        var star = document.createElement("span");
-        star.className = "star";
-        star.textContent = "⭐";
-        star.setAttribute("aria-label", "Solved");
-        button.appendChild(star);
-      }
-      grid.appendChild(button);
+  ALL_PUZZLES.forEach((item, idx) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "ap-level-card";
+    card.addEventListener("mouseenter", () => {
+      if (meadow3d) meadow3d.hopAnimal(item.id, "good");
     });
-    app.appendChild(grid);
-  }
-
-  function renderPlay() {
-    var current = puzzle();
-    var result = conflicts(current, cells);
-    var layout = document.createElement("div");
-    layout.className = "play-layout";
-
-    var line = document.createElement("div");
-    line.className = "level-line";
-    var emoji = document.createElement("span");
-    emoji.className = "big-emoji";
-    emoji.textContent = current.emoji;
-    var heading = document.createElement("h2");
-    heading.textContent = current.title;
-    var pill = document.createElement("span");
-    pill.className = pillClass(current.difficulty);
-    pill.textContent = current.difficulty;
-    line.appendChild(emoji);
-    line.appendChild(heading);
-    line.appendChild(pill);
-
-    var legend = document.createElement("p");
-    legend.className = "legend";
-    legend.textContent = "Use each one time in every row, column, and bold box.";
-
-    var chips = document.createElement("div");
-    chips.className = "chips";
-    current.symbols.forEach(function (symbol) {
-      var chip = document.createElement("span");
-      chip.className = "chip" + (current.word.indexOf(symbol) === -1 ? " num" : "");
-      chip.textContent = symbol;
-      chips.appendChild(chip);
+    card.addEventListener("click", () => {
+      SFX.playTap();
+      launchLevel(idx);
     });
 
-    var card = document.createElement("div");
-    card.className = "board-card";
-    var board = document.createElement("div");
-    board.className = "board";
-    board.style.setProperty("--n", String(current.size));
-    board.setAttribute("role", "grid");
-    board.setAttribute("aria-label", current.title + " puzzle");
+    const emoji = document.createElement("span");
+    emoji.className = "ap-level-emoji";
+    emoji.textContent = item.emoji;
 
-    function addGutter(clue, className) {
-      var gutter = document.createElement("div");
-      gutter.className = "gutter " + className;
-      if (clue) {
-        gutter.innerHTML =
-          '<span class="clue-emoji">' + current.emoji + "</span>" +
-          '<span class="clue-word">' + current.word + "</span>" +
-          '<span class="clue-dir">' + (clue.dir === "row" ? "across" : "down") + "</span>";
+    const title = document.createElement("span");
+    title.className = "ap-level-title";
+    title.textContent = item.title;
+
+    const meta = document.createElement("div");
+    meta.className = "ap-level-meta";
+    const diff = document.createElement("span");
+    diff.className = "ap-diff-pill " + item.difficulty.toLowerCase();
+    diff.textContent = item.difficulty;
+    const sz = document.createElement("span");
+    sz.className = "ap-grid-pill";
+    sz.textContent = item.size + "×" + item.size;
+    meta.append(diff, sz);
+
+    card.append(emoji, title, meta);
+
+    if (solved.indexOf(item.id) !== -1) {
+      const star = document.createElement("span");
+      star.className = "ap-solved-star";
+      star.textContent = "⭐";
+      star.setAttribute("aria-label", "Solved");
+      card.appendChild(star);
+    }
+    grid.appendChild(card);
+  });
+
+  pickerShell.appendChild(grid);
+}
+
+function renderPlay() {
+  const current = puzzle();
+  const result = conflicts(current, cells);
+  const wordsDone = current.clues.filter((cl) => isClueComplete(current, cl, cells)).length;
+
+  stageBadge.textContent = current.emoji + " " + current.title + " · Spell " + current.word;
+  stageSub.hidden = false;
+  stageSub.textContent = "Words " + wordsDone + "/" + current.clues.length;
+
+  // Board shell
+  boardShell.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "ap-board-head";
+
+  const titleBadge = document.createElement("span");
+  titleBadge.className = "ap-board-title";
+  titleBadge.textContent = current.emoji + " " + current.title + " (" + current.size + "×" + current.size + ")";
+
+  const chips = document.createElement("div");
+  chips.className = "ap-chips";
+  chips.setAttribute("aria-label", "Puzzle symbols");
+  current.symbols.forEach((sym) => {
+    const ch = document.createElement("span");
+    ch.className = "ap-chip" + (current.word.indexOf(sym) === -1 ? " num" : "");
+    ch.textContent = sym;
+    chips.appendChild(ch);
+  });
+  head.append(titleBadge, chips);
+
+  const viewport = document.createElement("div");
+  viewport.className = "ap-board-viewport";
+
+  const board = document.createElement("div");
+  board.className = "ap-grid";
+  board.style.setProperty("--n", String(current.size));
+  board.setAttribute("role", "grid");
+  board.setAttribute("aria-label", current.title + " wooden meadow puzzle");
+
+  const activeCells = new Set();
+  if (activeClueKey) {
+    current.clues.forEach((cl) => {
+      if (cl.dir + ":" + cl.index === activeClueKey) {
+        clueIndexes(current, cl).forEach((i) => activeCells.add(i));
       }
-      board.appendChild(gutter);
-    }
-
-    addGutter(null, "corner");
-    var c;
-    var r;
-    for (c = 0; c < current.size; c++) {
-      var colClue = null;
-      current.clues.forEach(function (clue) {
-        if (clue.dir === "col" && clue.index === c) {
-          colClue = clue;
-        }
-      });
-      addGutter(colClue, "col-clue");
-    }
-
-    for (r = 0; r < current.size; r++) {
-      var rowClue = null;
-      current.clues.forEach(function (clue) {
-        if (clue.dir === "row" && clue.index === r) {
-          rowClue = clue;
-        }
-      });
-      addGutter(rowClue, "row-clue");
-      for (c = 0; c < current.size; c++) {
-        var index = r * current.size + c;
-        var button = document.createElement("button");
-        button.type = "button";
-        button.className = "cell";
-        var boxCol = Math.floor(c / current.boxCols);
-        var boxRow = Math.floor(r / current.boxRows);
-        if ((boxRow + boxCol) % 2 === 1) {
-          button.classList.add("shade");
-        }
-        if (c === 0) button.classList.add("edge-l");
-        if (r === 0) button.classList.add("edge-t");
-        if (c === current.size - 1) button.classList.add("edge-r");
-        if (r === current.size - 1) button.classList.add("edge-b");
-        if ((c + 1) % current.boxCols === 0 && c !== current.size - 1) {
-          button.classList.add("thick-r");
-        }
-        if ((r + 1) % current.boxRows === 0 && r !== current.size - 1) {
-          button.classList.add("thick-b");
-        }
-        if (cells[index]) {
-          button.textContent = cells[index];
-          if (current.word.indexOf(cells[index]) === -1) {
-            button.classList.add("num");
-          }
-        } else if (hintFlash && hintFlash.index === index) {
-          button.textContent = hintFlash.symbol;
-          button.classList.add("flash");
-          if (current.word.indexOf(hintFlash.symbol) === -1) {
-            button.classList.add("num");
-          }
-        }
-        if (isGiven(current, index)) {
-          button.classList.add("given");
-        }
-        if (selected === index) {
-          button.classList.add("selected");
-        }
-        if (result.bad[index] && !isGiven(current, index)) {
-          button.classList.add("bad");
-        }
-        button.setAttribute(
-          "aria-label",
-          "Row " + (r + 1) + ", column " + (c + 1) + (cells[index] ? ", " + cells[index] : ", empty")
-        );
-        (function (cellIndex) {
-          button.addEventListener("click", function () {
-            if (justSolved) {
-              return;
-            }
-            selected = cellIndex;
-            if (isGiven(current, cellIndex)) {
-              message = "That box is a starter. Pick an empty one.";
-            } else {
-              message = "Now tap a letter or a number.";
-            }
-            render();
-          });
-        })(index);
-        board.appendChild(button);
-      }
-    }
-    card.appendChild(board);
-    if (current.size <= 4) {
-      board.classList.add("cozy");
-    }
-
-    var status = document.createElement("p");
-    status.className = "status" + (Object.keys(result.bad).length ? " warn" : "");
-    status.setAttribute("aria-live", "polite");
-    status.textContent = message;
-
-    var controls = document.createElement("div");
-    controls.className = "controls";
-    var keypad = document.createElement("div");
-    keypad.className = "keypad";
-    keypad.setAttribute("role", "group");
-    keypad.setAttribute("aria-label", "Letters and numbers");
-    current.symbols.forEach(function (symbol) {
-      var key = document.createElement("button");
-      key.type = "button";
-      key.className = "key" + (current.word.indexOf(symbol) === -1 ? " num" : "");
-      key.textContent = symbol;
-      key.addEventListener("click", function () {
-        enterSymbol(symbol);
-      });
-      keypad.appendChild(key);
     });
-    var eraseBtn = document.createElement("button");
-    eraseBtn.type = "button";
-    eraseBtn.className = "key erase";
-    eraseBtn.textContent = "Erase";
-    eraseBtn.addEventListener("click", erase);
-    keypad.appendChild(eraseBtn);
+  }
 
-    var actions = document.createElement("div");
-    actions.className = "actions";
-    actions.appendChild(makeAction(hintLabel(), "hint", hint));
-    actions.appendChild(makeAction("Reset", "reset", function () {
-      var current = puzzle();
-      if (justSolved || isSolved(current, cells)) {
-        resetLevel();
-        return;
-      }
-      afterLevel(false, function () {
-        resetLevel();
+  function addGutter(clue) {
+    const gutter = document.createElement("div");
+    gutter.className = "ap-gutter";
+    if (clue) {
+      const cKey = clue.dir + ":" + clue.index;
+      const done = isClueComplete(current, clue, cells);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ap-clue-btn" + (done ? " solved" : "") + (activeClueKey === cKey ? " active" : "");
+      btn.innerHTML =
+        '<span class="ap-clue-top">' + (done ? "✓ " : "") + current.word + "</span>" +
+        '<span class="ap-clue-dir">' + (clue.dir === "row" ? "→ across" : "↓ down") + "</span>";
+      btn.addEventListener("click", () => {
+        SFX.playTap();
+        activeClueKey = activeClueKey === cKey ? null : cKey;
+        statusTone = "";
+        message = "Spell " + current.word + " in order " + (clue.dir === "row" ? "across this row." : "down this column.");
+        if (meadow3d) meadow3d.hopAnimal(current.id, "good");
+        render();
       });
-    }));
-    actions.appendChild(makeAction("Animals", "animals", function () {
-      screen = "pick";
-      justSolved = false;
-      render();
-    }));
-    controls.appendChild(keypad);
-    controls.appendChild(actions);
-
-    var side = document.createElement("div");
-    side.className = "side";
-    side.appendChild(status);
-    side.appendChild(controls);
-
-    layout.appendChild(line);
-    layout.appendChild(legend);
-    layout.appendChild(chips);
-    layout.appendChild(card);
-    layout.appendChild(side);
-    app.appendChild(layout);
-  }
-
-  function makeAction(label, className, onClick) {
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "action " + className;
-    button.textContent = label;
-    button.addEventListener("click", onClick);
-    return button;
-  }
-
-  function renderHowto() {
-    var overlay = document.createElement("div");
-    overlay.className = "overlay";
-    var sheet = document.createElement("div");
-    sheet.className = "sheet";
-    var who = childName().replace(/[&<>]/g, "");
-    var steps = window.JoyceStyle && window.JoyceStyle.list ? window.JoyceStyle.list("animal.steps") : [];
-    if (!steps.length) {
-      steps = [
-        "Select an empty cell.",
-        "Choose a letter or a digit.",
-        "Each row, column, and bold box contains every letter and digit once.",
-        "The animal clue names the word. Those letters, in order, spell it. A digit may sit in the line."
-      ];
+      gutter.appendChild(btn);
     }
-    var items = steps.map(function (line) {
-      return "<li>" + line.replace(/[&<>]/g, "") + "</li>";
-    }).join("");
-    sheet.innerHTML =
+    board.appendChild(gutter);
+  }
+
+  // Corner gutter
+  addGutter(null);
+
+  for (let c = 0; c < current.size; c++) {
+    const colClue = current.clues.find((cl) => cl.dir === "col" && cl.index === c) || null;
+    addGutter(colClue);
+  }
+
+  for (let r = 0; r < current.size; r++) {
+    const rowClue = current.clues.find((cl) => cl.dir === "row" && cl.index === r) || null;
+    addGutter(rowClue);
+
+    for (let c = 0; c < current.size; c++) {
+      const idx = r * current.size + c;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ap-cell";
+
+      const boxCol = Math.floor(c / current.boxCols);
+      const boxRow = Math.floor(r / current.boxRows);
+      if ((boxRow + boxCol) % 2 === 1) btn.classList.add("shade");
+      if (c === 0) btn.classList.add("edge-l");
+      if (r === 0) btn.classList.add("edge-t");
+      if (c === current.size - 1) btn.classList.add("edge-r");
+      if (r === current.size - 1) btn.classList.add("edge-b");
+      if ((c + 1) % current.boxCols === 0 && c !== current.size - 1) btn.classList.add("thick-r");
+      if ((r + 1) % current.boxRows === 0 && r !== current.size - 1) btn.classList.add("thick-b");
+
+      if (cells[idx]) {
+        btn.textContent = cells[idx];
+        btn.classList.add("filled");
+        if (current.word.indexOf(cells[idx]) === -1) btn.classList.add("num");
+      } else if (hintFlash && hintFlash.index === idx) {
+        btn.textContent = hintFlash.symbol;
+        btn.classList.add("flash");
+        if (current.word.indexOf(hintFlash.symbol) === -1) btn.classList.add("num");
+      }
+
+      if (isGiven(current, idx)) btn.classList.add("given");
+      if (selected === idx) btn.classList.add("selected");
+      if (activeCells.has(idx)) btn.classList.add("clue-hl");
+      if (result.bad[idx] && !isGiven(current, idx)) btn.classList.add("bad");
+      if (idx === lastPlacedIndex) btn.classList.add("pop");
+
+      btn.setAttribute(
+        "aria-label",
+        "Row " + (r + 1) + ", column " + (c + 1) + (cells[idx] ? ", " + cells[idx] : ", empty")
+      );
+      btn.addEventListener("click", () => {
+        if (justSolved) return;
+        SFX.playTap();
+        selected = idx;
+        lastPlacedIndex = -1;
+        statusTone = "";
+        message = isGiven(current, idx)
+          ? "That carved tile is a starter. Pick an empty one."
+          : "Now tap a wooden letter or number tile.";
+        render();
+      });
+      board.appendChild(btn);
+    }
+  }
+
+  viewport.appendChild(board);
+  boardShell.append(head, viewport);
+
+  // Controls shell
+  controlsShell.innerHTML = "";
+  const status = document.createElement("p");
+  const hasBad = Object.keys(result.bad).length > 0;
+  status.className = "ap-status" + (hasBad ? " warn" : (statusTone ? " " + statusTone : ""));
+  status.setAttribute("aria-live", "polite");
+  status.textContent = message;
+
+  const keypad = document.createElement("div");
+  keypad.className = "ap-keypad";
+  keypad.setAttribute("role", "group");
+  keypad.setAttribute("aria-label", "Letters and numbers");
+  current.symbols.forEach((sym) => {
+    const key = document.createElement("button");
+    key.type = "button";
+    key.className = "ap-key" + (current.word.indexOf(sym) === -1 ? " num" : "");
+    key.textContent = sym;
+    key.addEventListener("click", () => enterSymbol(sym));
+    keypad.appendChild(key);
+  });
+  const eraseBtn = document.createElement("button");
+  eraseBtn.type = "button";
+  eraseBtn.className = "ap-key erase";
+  eraseBtn.textContent = "⌫";
+  eraseBtn.setAttribute("aria-label", "Erase tile");
+  eraseBtn.addEventListener("click", erase);
+  keypad.appendChild(eraseBtn);
+
+  const actions = document.createElement("div");
+  actions.className = "ap-actions";
+
+  const hintBtn = document.createElement("button");
+  hintBtn.type = "button";
+  hintBtn.className = "ap-action hint";
+  hintBtn.textContent = hintLabel();
+  hintBtn.addEventListener("click", hint);
+
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = "ap-action reset";
+  resetBtn.textContent = "Reset";
+  resetBtn.addEventListener("click", () => {
+    if (justSolved || isSolved(current, cells)) {
+      resetLevel();
+      return;
+    }
+    afterLevel(false, () => resetLevel());
+  });
+
+  const animalsBtn = document.createElement("button");
+  animalsBtn.type = "button";
+  animalsBtn.className = "ap-action animals";
+  animalsBtn.textContent = "🐾 Animals";
+  animalsBtn.addEventListener("click", () => {
+    SFX.playTap();
+    openPicker();
+  });
+
+  actions.append(hintBtn, resetBtn, animalsBtn);
+  controlsShell.append(status, keypad, actions);
+}
+
+function renderModal() {
+  modalRoot.innerHTML = "";
+  if (howtoOpen) {
+    const overlay = document.createElement("div");
+    overlay.className = "ap-overlay";
+    const sheet = document.createElement("div");
+    sheet.className = "ap-sheet";
+    const body = document.createElement("div");
+    body.className = "ap-sheet-body";
+    const who = childName().replace(/[&<>]/g, "");
+    const steps = (window.JoyceStyle && window.JoyceStyle.list && window.JoyceStyle.list("animal.steps")) || [];
+    const listSteps = steps.length ? steps : [
+      "Tap an empty wooden tile on the meadow board.",
+      "Tap a letter or number tile below to place it.",
+      "Each row, column, and bold wooden box uses every letter and number once.",
+      "On a clue line, the letters spell the animal in order — numbers can sit between them!"
+    ];
+    body.innerHTML =
       "<h2>" + tone("chrome.howto", "Instructions") + "</h2>" +
-      "<p>" + tone("animal.lead", who + ", this is a crossword paired with a Sudoku.", { name: who }) + "</p>" +
-      "<ol>" + items + "</ol>" +
-      '<div class="example">' +
-      '<div><span class="clue-emoji">🐱</span> <strong>CAT</strong> across</div>' +
-      '<div class="example-row">' +
-      '<div class="example-cell">C</div>' +
-      '<div class="example-cell num">1</div>' +
-      '<div class="example-cell">A</div>' +
-      '<div class="example-cell">T</div>' +
+      "<p>" + tone("animal.lead", who + ", this is a storybook crossword paired with a Sudoku.", { name: who }) + "</p>" +
+      "<ol>" + listSteps.map((s) => "<li>" + s.replace(/[&<>]/g, "") + "</li>").join("") + "</ol>" +
+      '<div class="ap-example">' +
+      "<div><strong>🐱 CAT</strong> → across</div>" +
+      '<div class="ap-example-row">' +
+      '<div class="ap-example-cell">C</div>' +
+      '<div class="ap-example-cell num">1</div>' +
+      '<div class="ap-example-cell">A</div>' +
+      '<div class="ap-example-cell">T</div>' +
       "</div>" +
-      "<p>" + tone("animal.example", "Read C, A, T. That spells CAT. The digit sits inside the word.") + "</p>" +
-      "</div>" +
-      "<p>" + tone("animal.pink", "A pink cell is a conflict. Hint fills one cell.") + "</p>";
-    var go = document.createElement("button");
+      "<p>" + tone("animal.example", "Read C, A, T in order. That spells CAT, with 1 tucked inside!") + "</p>" +
+      "</div>";
+
+    const go = document.createElement("button");
     go.type = "button";
-    go.className = "big-btn";
-    go.textContent = tone("animal.go", "Begin");
-    go.addEventListener("click", function () {
+    go.className = "ap-big-btn";
+    go.textContent = tone("animal.go", "Let's play");
+    go.addEventListener("click", () => {
+      SFX.playTap();
       safeSet(HOWTO_KEY, "yes");
       howtoOpen = false;
-      render();
+      renderModal();
     });
-    sheet.appendChild(go);
-    overlay.appendChild(sheet);
-    app.appendChild(overlay);
-  }
 
-  function renderCelebration() {
-    var current = puzzle();
-    var overlay = document.createElement("div");
-    overlay.className = "overlay";
-    var sheet = document.createElement("div");
-    sheet.className = "sheet yay";
-    var party = document.createElement("div");
-    party.className = "party";
-    party.textContent = current.emoji + " 🎉";
-    var title = document.createElement("h2");
-    title.textContent = tone("animal.win", "Solved.");
-    var text = document.createElement("p");
-    text.textContent = tone("animal.happy", "The " + current.title.toLowerCase() + " puzzle is complete.", { title: current.title.toLowerCase() });
-    var next = document.createElement("button");
+    sheet.append(body, go);
+    overlay.appendChild(sheet);
+    modalRoot.appendChild(overlay);
+  } else if (justSolved && !hideWin) {
+    const current = puzzle();
+    const overlay = document.createElement("div");
+    overlay.className = "ap-overlay";
+    const sheet = document.createElement("div");
+    sheet.className = "ap-sheet ap-yay";
+
+    const party = document.createElement("div");
+    party.className = "ap-yay-party";
+    party.textContent = current.emoji + " 🌟 🎉";
+
+    const title = document.createElement("h2");
+    title.textContent = tone("animal.win", "Meadow Solved!");
+
+    const text = document.createElement("p");
+    text.textContent = tone("animal.happy", "The " + current.title.toLowerCase() + " puzzle is complete and the animals are dancing!", { title: current.title.toLowerCase() });
+
+    const last = levelIndex === ALL_PUZZLES.length - 1;
+    const next = document.createElement("button");
     next.type = "button";
-    next.className = "big-btn";
-    var last = levelIndex === PUZZLES.length - 1;
-    next.textContent = last ? "All animals" : "Next animal";
-    next.addEventListener("click", function () {
-      afterLevel(true, function () {
-        if (last) {
-          screen = "pick";
-          render();
-        } else {
-          launchLevel(levelIndex + 1);
-        }
+    next.className = "ap-big-btn";
+    next.textContent = last ? "All animals" : "Next animal →";
+    next.addEventListener("click", () => {
+      SFX.playTap();
+      afterLevel(true, () => {
+        if (last) openPicker();
+        else launchLevel(levelIndex + 1);
       });
     });
-    var again = document.createElement("button");
-    again.type = "button";
-    again.className = "big-btn";
-    again.style.background = "#fff";
-    again.style.color = "#16356b";
-    again.textContent = "Play again";
-    again.addEventListener("click", function () {
-      afterLevel(true, function () {
-        resetLevel();
-      });
+
+    const see = document.createElement("button");
+    see.type = "button";
+    see.className = "ap-big-btn quiet";
+    see.textContent = "Watch the 3D party";
+    see.addEventListener("click", () => {
+      SFX.playTap();
+      hideWin = true;
+      renderModal();
     });
-    sheet.appendChild(party);
-    sheet.appendChild(title);
-    sheet.appendChild(text);
-    sheet.appendChild(next);
-    sheet.appendChild(again);
+
+    sheet.append(party, title, text, next, see);
     overlay.appendChild(sheet);
-    app.appendChild(overlay);
+    modalRoot.appendChild(overlay);
   }
+}
 
-  function render() {
-    app.innerHTML = "";
-    if (screen === "pick") {
-      renderPicker();
-    } else {
-      renderPlay();
-    }
-    if (howtoOpen) {
-      renderHowto();
-    } else if (justSolved) {
-      renderCelebration();
-    }
+function render() {
+  mainEl.setAttribute("data-screen", screen);
+  sfxBtn.textContent = SFX.isMuted() ? "🔇" : "🔊";
+  sfxBtn.setAttribute("aria-label", SFX.isMuted() ? "Unmute sound" : "Mute sound");
+
+  if (screen === "pick") {
+    pickerShell.hidden = false;
+    boardShell.hidden = true;
+    controlsShell.hidden = true;
+    renderPicker();
+  } else {
+    pickerShell.hidden = true;
+    boardShell.hidden = false;
+    controlsShell.hidden = false;
+    renderPlay();
   }
+  renderModal();
+}
 
-  window.addEventListener("jw-style-change", render);
+howtoBtn.addEventListener("click", () => {
+  SFX.playTap();
+  howtoOpen = true;
+  renderModal();
+});
+
+sfxBtn.addEventListener("click", () => {
+  SFX.toggleMuted();
+  if (!SFX.isMuted()) SFX.playTap();
   render();
-})();
+});
+
+/* Keyboard support for iPad keyboards & desktop */
+window.addEventListener("keydown", (e) => {
+  if (screen !== "play" || howtoOpen || (justSolved && !hideWin)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const current = puzzle();
+  const up = e.key.toUpperCase();
+  if (current.symbols.indexOf(up) !== -1) {
+    e.preventDefault();
+    enterSymbol(up);
+    return;
+  }
+  if (e.key === "Backspace" || e.key === "Delete") {
+    e.preventDefault();
+    erase();
+    return;
+  }
+  if (e.key.startsWith("Arrow")) {
+    e.preventDefault();
+    const n = current.size;
+    let idx = selected == null ? 0 : selected;
+    let r = Math.floor(idx / n);
+    let c = idx % n;
+    if (e.key === "ArrowUp") r = (r + n - 1) % n;
+    else if (e.key === "ArrowDown") r = (r + 1) % n;
+    else if (e.key === "ArrowLeft") c = (c + n - 1) % n;
+    else if (e.key === "ArrowRight") c = (c + 1) % n;
+    selected = r * n + c;
+    render();
+  }
+});
+
+/* Boot Three.js 3D Storybook Meadow */
+try {
+  meadow3d = new MeadowStage3D(meadowCanvas, {
+    onAnimalTap: (animalId) => {
+      SFX.playTap();
+      if (screen === "pick") {
+        const idx = ALL_PUZZLES.findIndex((p) => p.id === animalId);
+        if (idx !== -1) launchLevel(idx);
+      }
+    }
+  });
+  meadow3d.setParadeMode(loadSolved());
+} catch (_) {
+  meadow3d = null;
+}
+
+window.addEventListener("jw-style-change", render);
+render();
