@@ -1270,3 +1270,678 @@ body.is-driving .scene {
   .inset img { width: 78px; height: 58px; }
   .inset p { font-size: 13px; }
 }
+
+/* =========================================================================
+   3D THREE.JS DAMSTRONG WHEEL LOADER OVERLAY & TODDLER HUD
+   ========================================================================= */
+
+.bernie-3d-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  touch-action: none;
+}
+
+body.loader-page[data-three="1"] {
+  background: #9cd8ff;
+}
+
+body.loader-page[data-three="1"] > .app.bernie-app {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+}
+
+body.loader-page[data-three="1"] .back,
+body.loader-page[data-three="1"] #kid-switch,
+body.loader-page[data-three="1"] .start-go,
+body.loader-page[data-three="1"] .choices,
+body.loader-page[data-three="1"] .choice,
+body.loader-page[data-three="1"] .speaker,
+body.loader-page[data-three="1"] .drive-bar,
+body.loader-page[data-three="1"] .drive-bar button,
+body.loader-page[data-three="1"] .joy-pad {
+  pointer-events: auto;
+}
+
+body.loader-page[data-three="1"] .board {
+  display: none;
+}
+
+/* --- 3D Workshop Build Phase --- */
+body.loader-page[data-three="1"] .build {
+  position: relative;
+  height: 100%;
+  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+body.loader-page[data-three="1"] .build .art {
+  flex: 1 1 auto;
+  min-height: 0;
+  pointer-events: none;
+}
+
+body.loader-page[data-three="1"] .build .try {
+  display: none;
+}
+
+body.loader-page[data-three="1"] .build .pips {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 251, 236, 0.88);
+  border: 3px solid #8a5a12;
+  box-shadow: 0 4px 12px rgba(30, 20, 5, 0.18);
+  gap: 6px;
+}
+
+body.loader-page[data-three="1"] .build .pip {
+  width: clamp(30px, 4vw, 44px);
+  height: clamp(30px, 4vw, 44px);
+  border-width: 2.5px;
+}
+
+body.loader-page[data-three="1"] .build .start-go {
+  align-self: center;
+  margin-bottom: 12px;
+  width: min(320px, 86vw);
+  min-height: 82px;
+  padding: 12px 26px;
+  border-radius: 28px;
+  font-size: clamp(30px, 5vw, 44px);
+  background: linear-gradient(180deg, #ffeb6b 0%, #f5bc1a 100%);
+  box-shadow: 0 7px 0 #8a5a12, 0 12px 24px rgba(30, 20, 5, 0.25);
+}
+
+body.loader-page[data-three="1"] .build .start-go:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #8a5a12;
+}
+
+/* Floating frosted quiz prompt + choice cards */
+body.loader-page[data-three="1"] .build.playing .hud {
+  align-self: center;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 22px;
+  background: rgba(255, 250, 235, 0.92);
+  border: 3px solid #8a5a12;
+  box-shadow: 0 5px 0 rgba(138, 90, 18, 0.35), 0 10px 20px rgba(24, 16, 4, 0.16);
+  pointer-events: auto;
+}
+
+body.loader-page[data-three="1"] .build:not(.playing) .hud {
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+body.loader-page[data-three="1"] .build.finished .hud {
+  position: fixed;
+  top: 68px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
+  padding: 10px 28px;
+  background: linear-gradient(180deg, #fff5b8 0%, #ffe14a 100%);
+  border: 4px solid #8a5a12;
+  z-index: 6;
+}
+
+  body.loader-page[data-three="1"] .build .prompt-word {
+  font-size: clamp(20px, 2.8vw, 30px);
+  color: #4d2e04;
+  white-space: nowrap;
+}
+
+body.loader-page[data-three="1"] .build .speaker {
+  min-width: 52px;
+  min-height: 52px;
+  padding: 4px 8px;
+  font-size: 28px;
+  border-radius: 16px;
+  border-width: 3px;
+  box-shadow: 0 4px 0 #8a5a12;
+}
+
+body.loader-page[data-three="1"] .build .wheel-cue {
+  width: 82px;
+}
+
+body.loader-page[data-three="1"] .build .choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border-radius: 26px;
+  background: rgba(255, 250, 236, 0.88);
+  border: 3px solid rgba(138, 90, 18, 0.85);
+  box-shadow: 0 8px 24px rgba(24, 16, 4, 0.22);
+}
+
+body.loader-page[data-three="1"] .build .choice {
+  min-width: 0;
+  min-height: clamp(94px, 15vh, 132px);
+  padding: 6px;
+  border-radius: 18px;
+  border-width: 3px;
+  box-shadow: 0 4px 0 #8a5a12;
+  background: #fffdf5;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+body.loader-page[data-three="1"] .build .choice:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #8a5a12;
+}
+
+body.loader-page[data-three="1"] .build .choice.correct {
+  background: #dffbe6;
+  border-color: #1f8f4c;
+  box-shadow: 0 4px 0 #1f8f4c;
+}
+
+body.loader-page[data-three="1"] .build .choice-photo {
+  max-height: clamp(80px, 13vh, 118px);
+}
+
+body.loader-page[data-three="1"] .build .wheel-tag {
+  font-size: clamp(28px, 6vw, 44px);
+  -webkit-text-stroke: 4px #fff;
+}
+
+/* iPad / Landscape 3D Build Layout: open 3D workshop on left, crisp quiz column on right */
+@media (orientation: landscape) {
+  body.loader-page[data-three="1"] .build.playing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(276px, 320px);
+    grid-template-rows: 52px auto minmax(0, 1fr);
+    gap: 10px 14px;
+    align-items: stretch;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .art {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .hud {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .choices {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    height: 100%;
+    max-height: 520px;
+    align-self: center;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .choice {
+    min-height: 0;
+    height: 100%;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .choice-photo {
+    max-height: 132px;
+  }
+
+  body.loader-page[data-three="1"] .build.finished {
+    display: flex;
+  }
+
+  body.loader-page[data-three="1"] .build.finished .hud {
+    width: fit-content;
+    justify-content: center;
+  }
+}
+
+/* Portrait 3D Build Layout (Fold 8 cover 360x780 & portrait tablets):
+   Top = Back/Bernie + pips, Middle = open 3D Workshop, Bottom = unified Quiz Card (prompt + 3 tiles) */
+@media (orientation: portrait) {
+  body.loader-page[data-three="1"] .build {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .art {
+    order: 1;
+    flex: 1 1 auto;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .hud {
+    order: 2;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .choices {
+    order: 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Narrow Fold 8 Cover (360px) adjustments for Build Phase */
+@media (max-width: 520px) {
+  body.loader-page[data-three="1"] .build .pips {
+    top: max(46px, calc(env(safe-area-inset-top) + 42px));
+    padding: 3px 7px;
+    gap: 4px;
+  }
+
+  body.loader-page[data-three="1"] .build.finished .hud {
+    top: 92px;
+  }
+
+  body.loader-page[data-three="1"] .build .pip {
+    width: 32px;
+    height: 32px;
+  }
+
+  body.loader-page[data-three="1"] .build.playing .hud {
+    width: 100%;
+    justify-content: space-between;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  body.loader-page[data-three="1"] .build .prompt-word {
+    font-size: 22px;
+  }
+
+  body.loader-page[data-three="1"] .build .wheel-cue {
+    width: 68px;
+  }
+
+  body.loader-page[data-three="1"] .build .choices {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  body.loader-page[data-three="1"] .build .choice {
+    min-height: 96px;
+    padding: 4px;
+  }
+
+  body.loader-page[data-three="1"] .build .choice-photo {
+    max-height: 82px;
+  }
+}
+
+/* --- 3D Drive & Scoop Construction Yard Phase --- */
+.drive-play.is-3d {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+}
+
+.drive-play.is-3d .scene {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: transparent;
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.drive-play.is-3d .scenery,
+.drive-play.is-3d .pile,
+.drive-play.is-3d .truck,
+.drive-play.is-3d .rig {
+  display: none;
+}
+
+.drive-play.is-3d .drive-pill {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 250, 236, 0.92);
+  border: 3px solid #8a5a12;
+  box-shadow: 0 4px 12px rgba(30, 20, 5, 0.2);
+  white-space: nowrap;
+}
+
+.drive-pill-dots {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.drive-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid #8a5a12;
+  background: rgba(255, 255, 255, 0.8);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.drive-dot.got {
+  background: radial-gradient(circle at 35% 30%, #ffe878, #e69d12 72%);
+  transform: scale(1.12);
+}
+
+.drive-pill-text {
+  font-size: clamp(16px, 2.5vw, 22px);
+  font-weight: 800;
+  color: #5a3a08;
+}
+
+.drive-play.is-3d .tally-board {
+  top: 56px;
+}
+
+.drive-play.is-3d .done-line {
+  top: 56px;
+}
+
+.drive-play.is-3d .end-badge {
+  top: 120px;
+  left: 50%;
+}
+
+/* Bottom tactile 3D toddler drive dock */
+.drive-bar.dock-3d {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.joy-pad {
+  position: relative;
+  flex: 0 0 auto;
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  background: rgba(255, 250, 236, 0.82);
+  border: 4px solid #8a5a12;
+  box-shadow: 0 6px 0 rgba(138, 90, 18, 0.45), 0 10px 24px rgba(24, 16, 4, 0.22);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+
+.joy-pad.active {
+  background: rgba(255, 245, 200, 0.94);
+}
+
+.joy-dir {
+  position: absolute;
+  font-size: 16px;
+  font-weight: 900;
+  color: rgba(138, 90, 18, 0.55);
+  pointer-events: none;
+  line-height: 1;
+}
+
+.joy-dir.up { top: 8px; left: 50%; transform: translateX(-50%); }
+.joy-dir.down { bottom: 8px; left: 50%; transform: translateX(-50%); }
+.joy-dir.left { left: 9px; top: 50%; transform: translateY(-50%); }
+.joy-dir.right { right: 9px; top: 50%; transform: translateY(-50%); }
+
+.joy-knob {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffea66 0%, #f0b018 100%);
+  border: 4px solid #8a5a12;
+  box-shadow: 0 4px 0 #8a5a12, inset 0 3px 4px rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+}
+
+.dock-actions {
+  flex: 0 1 390px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.dock-row-main {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.dock-row-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.drive-bar.dock-3d .scoop,
+.drive-bar.dock-3d .again,
+.drive-bar.dock-3d .more-dirt {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 64px;
+  padding: 6px 12px;
+  border: 3.5px solid #8a5a12;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #ffeb6b 0%, #f4b71a 100%);
+  color: #4d2e04;
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 5px 0 #8a5a12;
+}
+
+.drive-bar.dock-3d .scoop.ready {
+  background: linear-gradient(180deg, #8df5a8 0%, #2fc468 100%);
+  border-color: #166a35;
+  color: #0e3d1e;
+  box-shadow: 0 5px 0 #166a35, 0 0 18px rgba(47, 196, 104, 0.55);
+}
+
+.drive-bar.dock-3d .more-dirt {
+  background: linear-gradient(180deg, #8df5a8 0%, #2fc468 100%);
+  border-color: #166a35;
+  color: #0e3d1e;
+  box-shadow: 0 5px 0 #166a35;
+}
+
+.drive-bar.dock-3d .again.cooling {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.drive-bar.dock-3d .speaker {
+  flex: 0 0 auto;
+  min-width: 60px;
+  min-height: 64px;
+  font-size: 28px;
+  border-width: 3.5px;
+  border-radius: 20px;
+  box-shadow: 0 5px 0 #8a5a12;
+}
+
+.tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 4px;
+  border: 3px solid #8a5a12;
+  border-radius: 16px;
+  background: rgba(255, 250, 236, 0.94);
+  color: #5a3a08;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 #8a5a12;
+  touch-action: none;
+}
+
+.tool-btn .btn-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tool-btn .btn-label {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.tool-btn:active,
+.tool-btn.held {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #8a5a12;
+  background: #ffe98a;
+}
+
+.tool-btn.lights-btn.on {
+  background: linear-gradient(180deg, #fff59e 0%, #ffcf33 100%);
+  border-color: #b56c00;
+  box-shadow: 0 4px 0 #b56c00, 0 0 14px rgba(255, 212, 48, 0.75);
+}
+
+/* Fold 8 narrow cover screen (~360px): compact zero-clipping dock */
+@media (max-width: 520px) {
+  .drive-play.is-3d .drive-pill {
+    top: 42px;
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  .drive-dot {
+    width: 18px;
+    height: 18px;
+  }
+
+  .drive-pill-text {
+    font-size: 15px;
+  }
+
+  .drive-play.is-3d .tally-board {
+    top: 84px;
+  }
+
+  .drive-play.is-3d .done-line {
+    top: 86px;
+    font-size: 38px;
+  }
+
+  .drive-play.is-3d .end-badge {
+    top: 138px;
+    font-size: 86px;
+  }
+
+  .drive-bar.dock-3d {
+    gap: 8px;
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .joy-pad {
+    width: 112px;
+    height: 112px;
+    border-width: 3.5px;
+  }
+
+  .joy-dir {
+    font-size: 13px;
+  }
+
+  .joy-knob {
+    width: 48px;
+    height: 48px;
+    border-width: 3px;
+  }
+
+  .dock-actions {
+    flex: 1 1 auto;
+    gap: 6px;
+  }
+
+  .dock-row-main {
+    gap: 6px;
+  }
+
+  .dock-row-tools {
+    gap: 4px;
+  }
+
+  .drive-bar.dock-3d .scoop,
+  .drive-bar.dock-3d .again,
+  .drive-bar.dock-3d .more-dirt {
+    min-height: 52px;
+    padding: 4px 8px;
+    font-size: 18px;
+    border-radius: 16px;
+    border-width: 3px;
+    box-shadow: 0 4px 0 #8a5a12;
+  }
+
+  .drive-bar.dock-3d .speaker {
+    min-width: 50px;
+    min-height: 52px;
+    font-size: 24px;
+    border-radius: 16px;
+    border-width: 3px;
+    box-shadow: 0 4px 0 #8a5a12;
+  }
+
+  .tool-btn {
+    min-height: 50px;
+    padding: 4px 2px;
+    border-radius: 13px;
+    border-width: 2.5px;
+    box-shadow: 0 3px 0 #8a5a12;
+  }
+
+  .tool-btn .btn-icon {
+    font-size: 19px;
+  }
+
+  .tool-btn .btn-label {
+    font-size: 11px;
+  }
+}

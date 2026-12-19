@@ -17,7 +17,8 @@
   <link rel="stylesheet" href="../../css/fit.css">
   <script src="../../js/fit.js"></script>
 </head>
-<body class="game bernie loader-page">
+<body class="game bernie loader-page" data-three="1">
+  <canvas id="bernie-3d-canvas" class="bernie-3d-canvas" aria-label="3D Damstrong Wheel Loader"></canvas>
   <main class="app bernie-app">
     <a class="back" href="../index.html">Back</a>
     <div id="stage" class="stage"></div>
@@ -28,6 +29,7 @@
   <script src="../shared/build.js"></script>
   <script src="../shared/drive.js"></script>
   <script src="loader.js"></script>
+  <script type="module" src="three/engine.js"></script>
   <script src="../../js/kid-switch.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
-/* Drive scene. Drag the vehicle, or tap where it should go.
-   Scoop lifts dirt near the pile. Dump drops it in the truck.
-   The vehicle config supplies draw() and drive spot positions. */
+/* Drive scene.
+   In 3D mode: drive the articulated Damstrong wheel loader around a sunny 3D construction yard
+   with a thumb joystick, hydraulic Bucket Up/Down, Scoop/Dump, Horn, and Headlights.
+   In 2D fallback mode: tap Scoop to load and dump rocks into the truck. */
 (function (root) {
   var SVGNS = "http://www.w3.org/2000/svg";
 
@@ -166,20 +167,6 @@
     return value;
   }
 
-  function center(node) {
-    var box = node.getBoundingClientRect();
-    return {
-      x: box.left + box.width / 2,
-      y: box.top + box.height / 2
-    };
-  }
-
-  function near(a, b, limit) {
-    var dx = a.x - b.x;
-    var dy = a.y - b.y;
-    return Math.sqrt(dx * dx + dy * dy) <= limit;
-  }
-
   var SCOOPS = 3;
 
   function scoopSay(n, total) {
@@ -205,6 +192,7 @@
     var shown = "";
     var alive = true;
     var scooping = false;
+    var engine3d = null;
     var all = vehicle.parts.map(function (part) { return part.id; });
 
     var scene = el("div", "scene");
@@ -342,9 +330,7 @@
       dirt.setAttribute("y", String(100 - piled * 18));
     }
 
-    /* Put a point along the loader on a point in the scene.
-       frac is how far across the rig that point sits (the bucket is the right
-       tip once the photo is flipped). */
+    /* Put a point along the loader on a point in the scene. */
     function alignBucket(targetX, frac) {
       var sceneBox = scene.getBoundingClientRect ? scene.getBoundingClientRect() : null;
       var rigBox = rig.getBoundingClientRect ? rig.getBoundingClientRect() : null;
@@ -456,33 +442,35 @@
       for (i = 0; i < n; i++) stack.appendChild(el("span", "count-stone stone-" + (i % 3)));
     }
 
+    /* Web Audio horn lives strictly here and plays ONLY on explicit speaker/horn taps. */
     function honk() {
       var Ctx = root.AudioContext || root.webkitAudioContext;
       if (!Ctx) return;
       try {
         var audio = new Ctx();
         var t = audio.currentTime;
-        [523, 659].forEach(function (freq, index) {
+        [349, 440].forEach(function (freq, index) {
           var osc = audio.createOscillator();
           var gain = audio.createGain();
-          osc.type = "square";
+          osc.type = "sawtooth";
           osc.frequency.value = freq;
           osc.connect(gain);
           gain.connect(audio.destination);
-          var startAt = t + index * 0.18;
+          var startAt = t + index * 0.16;
           gain.gain.setValueAtTime(0.0001, startAt);
-          gain.gain.exponentialRampToValueAtTime(0.08, startAt + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.09, startAt + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.22);
           osc.start(startAt);
-          osc.stop(startAt + 0.18);
+          osc.stop(startAt + 0.24);
         });
-      } catch (err) { /* a missing speaker should not block the ending */ }
+      } catch (err) { /* a missing speaker should not block play */ }
     }
 
     function hear() {
       if (!alive || !speak) return;
       var line = "Scoop!";
       if (loads >= SCOOPS) line = "You did it!";
+      else if (engine3d && engine3d.carrying) line = "Dump it in the truck!";
       else if (loads) line = loads + "!";
       speak.arm();
       if (speak.lines) speak.lines([line]);
@@ -545,8 +533,270 @@
       }, 2500);
     }
 
+    /* =========================================================================
+       3D CONSTRUCTION YARD HUD & TOUCH CONTROLS (JOYSTICK + BUCKET + HORN + LIGHTS)
+       ========================================================================= */
+    var hintPill = null;
+    var moreBtn = null;
+
+    function updateScoopLabel(icon, label, ready) {
+      var mark = scoop.querySelector(".btn-icon");
+      var text = scoop.querySelector(".btn-label");
+      if (mark) mark.textContent = icon;
+      if (text) text.textContent = label;
+      if (ready) scoop.classList.add("ready");
+      else scoop.classList.remove("ready");
+    }
+
+    function setup3DControls(eng) {
+      if (!alive || !eng || engine3d) return;
+      engine3d = eng;
+      play.classList.add("is-3d");
+
+      // Compact top status pill showing 3 truck-load rock slots + simple 2-word toddler cue
+      hintPill = el("div", "drive-pill");
+      hintPill.setAttribute("aria-live", "polite");
+      var pillDots = el("span", "drive-pill-dots");
+      var d;
+      for (d = 0; d < SCOOPS; d++) {
+        var dot = el("span", "drive-dot");
+        pillDots.appendChild(dot);
+      }
+      var pillText = el("span", "drive-pill-text");
+      pillText.textContent = "Scoop dirt!";
+      hintPill.appendChild(pillDots);
+      hintPill.appendChild(pillText);
+      scene.appendChild(hintPill);
+
+      // Build bottom 3D tactile toddler dock: Joystick on left, Action buttons on right
+      bar.innerHTML = "";
+      bar.classList.add("dock-3d");
+
+      // 1. Thumb Joystick
+      var joyPad = el("div", "joy-pad");
+      joyPad.setAttribute("role", "application");
+      joyPad.setAttribute("aria-label", "Drive joystick");
+      var arrows = [
+        ["joy-dir up", "▲"],
+        ["joy-dir down", "▼"],
+        ["joy-dir left", "◀"],
+        ["joy-dir right", "▶"]
+      ];
+      var a;
+      for (a = 0; a < arrows.length; a++) {
+        var dir = el("span", arrows[a][0]);
+        dir.setAttribute("aria-hidden", "true");
+        dir.textContent = arrows[a][1];
+        joyPad.appendChild(dir);
+      }
+      var joyKnob = el("div", "joy-knob");
+      joyPad.appendChild(joyKnob);
+
+      var joyPointer = null;
+      function updateStickFromEvent(e) {
+        var rect = joyPad.getBoundingClientRect();
+        var cx = rect.left + rect.width / 2;
+        var cy = rect.top + rect.height / 2;
+        var maxR = Math.max(24, rect.width * 0.36);
+        var dx = e.clientX - cx;
+        var dy = e.clientY - cy;
+        var dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)";
+        engine3d.setDriveInput(dx / maxR, dy / maxR);
+      }
+      function releaseStick() {
+        joyPointer = null;
+        joyPad.classList.remove("active");
+        joyKnob.style.transform = "translate(0px, 0px)";
+        engine3d.setDriveInput(0, 0);
+      }
+      joyPad.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        joyPointer = e.pointerId;
+        joyPad.classList.add("active");
+        if (joyPad.setPointerCapture) {
+          try { joyPad.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        updateStickFromEvent(e);
+      });
+      joyPad.addEventListener("pointermove", function (e) {
+        if (joyPointer !== e.pointerId) return;
+        e.preventDefault();
+        updateStickFromEvent(e);
+      });
+      joyPad.addEventListener("pointerup", function (e) {
+        if (joyPointer !== e.pointerId) return;
+        releaseStick();
+      });
+      joyPad.addEventListener("pointercancel", releaseStick);
+
+      // 2. Right-side action grid
+      var actionCol = el("div", "dock-actions");
+      var topRow = el("div", "dock-row-main");
+      var subRow = el("div", "dock-row-tools");
+
+      moreBtn = iconButton("more-dirt", "🚜", "Drive more");
+      moreBtn.hidden = true;
+
+      var boomUp = iconButton("tool-btn boom-up", "⬆️", "Up");
+      boomUp.setAttribute("aria-label", "Bucket Up");
+      var boomDown = iconButton("tool-btn boom-down", "⬇️", "Down");
+      boomDown.setAttribute("aria-label", "Bucket Down");
+      var hornBtn = iconButton("tool-btn horn-btn", "📯", "Horn");
+      hornBtn.setAttribute("aria-label", "Horn");
+      var lightsBtn = iconButton("tool-btn lights-btn", "💡", "Lights");
+      lightsBtn.setAttribute("aria-label", "Headlights");
+
+      function bindHold(btn, dir) {
+        btn.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          btn.classList.add("held");
+          engine3d.nudgeBoom(dir * 0.14);
+          engine3d.setBoomControl(dir);
+        });
+        function stopHold() {
+          btn.classList.remove("held");
+          engine3d.setBoomControl(0);
+        }
+        btn.addEventListener("pointerup", stopHold);
+        btn.addEventListener("pointerleave", stopHold);
+        btn.addEventListener("pointercancel", stopHold);
+      }
+      bindHold(boomUp, 1);
+      bindHold(boomDown, -1);
+
+      function ringHorn() {
+        if (!alive) return;
+        engine3d.triggerHorn();
+        honk();
+      }
+      hornBtn.addEventListener("click", ringHorn);
+
+      lightsBtn.addEventListener("click", function () {
+        var on = engine3d.toggleHeadlights();
+        if (on) lightsBtn.classList.add("on");
+        else lightsBtn.classList.remove("on");
+      });
+
+      moreBtn.addEventListener("click", function () {
+        loads = 0;
+        filled = 0;
+        banner.hidden = true;
+        badge.hidden = true;
+        tally.hidden = false;
+        numeral.textContent = "";
+        numeral.classList.remove("stay");
+        stack.innerHTML = "";
+        again.hidden = true;
+        moreBtn.hidden = true;
+        scoop.hidden = false;
+        scoop.disabled = false;
+        scoop.classList.remove("busy");
+        engine3d.resetYardForMorePlay();
+        updatePillDots(0);
+      });
+
+      topRow.appendChild(scoop);
+      topRow.appendChild(moreBtn);
+      topRow.appendChild(again);
+      topRow.appendChild(speaker);
+
+      subRow.appendChild(boomUp);
+      subRow.appendChild(boomDown);
+      subRow.appendChild(hornBtn);
+      subRow.appendChild(lightsBtn);
+
+      actionCol.appendChild(topRow);
+      actionCol.appendChild(subRow);
+
+      bar.appendChild(joyPad);
+      bar.appendChild(actionCol);
+
+      function updatePillDots(count) {
+        var dots = pillDots.querySelectorAll(".drive-dot");
+        var j;
+        for (j = 0; j < dots.length; j++) {
+          if (j < count) dots[j].classList.add("got");
+          else dots[j].classList.remove("got");
+        }
+      }
+
+      engine3d.enterDriveMode({
+        totalScoops: SCOOPS,
+        onHornKey: ringHorn,
+        onBusyChange: function (isBusy) {
+          scooping = !!isBusy;
+          if (loads >= SCOOPS) return;
+          scoop.disabled = !!isBusy;
+          if (isBusy) scoop.classList.add("busy");
+          else scoop.classList.remove("busy");
+        },
+        onProximity: function (info) {
+          if (!alive) return;
+          updatePillDots(info.filled);
+          if (info.filled >= SCOOPS) {
+            pillText.textContent = "You did it!";
+            return;
+          }
+          if (info.carrying) {
+            pillText.textContent = info.nearTruck ? "Tap Dump!" : "Drive to truck!";
+            updateScoopLabel("⬇️", "Dump", info.nearTruck);
+          } else {
+            pillText.textContent = info.nearMound ? "Tap Scoop!" : "Scoop dirt!";
+            updateScoopLabel("🪣", "Scoop", info.nearMound);
+          }
+        },
+        onScoop: function () {
+          if (!alive) return;
+          pillText.textContent = "Drive to truck!";
+          updateScoopLabel("⬇️", "Dump", false);
+        },
+        onDump: function (count, total) {
+          if (!alive) return;
+          loads = count;
+          filled = count;
+          pile.className = "pile scoop-" + Math.min(count, SCOOPS);
+          truck.className = "truck fill-" + Math.min(count, SCOOPS);
+          updatePillDots(count);
+          showCount(count);
+          if (count >= total) {
+            window.setTimeout(function () {
+              if (!alive) return;
+              tally.hidden = true;
+              banner.hidden = false;
+              badge.hidden = false;
+              scoop.hidden = true;
+              scoop.disabled = true;
+              moreBtn.hidden = false;
+              again.hidden = false;
+              again.disabled = true;
+              again.classList.add("cooling");
+              window.setTimeout(function () {
+                if (!alive) return;
+                again.disabled = false;
+                again.classList.remove("cooling");
+              }, 1600);
+            }, 900);
+          }
+        }
+      });
+    }
+
+    function onReady3D(event) {
+      if (event && event.detail) setup3DControls(event.detail);
+      else if (root.Bernie3D) setup3DControls(root.Bernie3D);
+    }
+
     scoop.addEventListener("click", function () {
       if (!alive || scooping || scoop.disabled || loads >= SCOOPS) return;
+      if (engine3d) {
+        engine3d.triggerAction();
+        return;
+      }
       lockScoop();
       loads += 1;
       var n = loads;
@@ -568,8 +818,6 @@
           shown = "";
           paint();
           var truckBox = truck.getBoundingClientRect ? truck.getBoundingClientRect() : { left: 0, width: 0 };
-          /* 0.84 is the tire nearest the truck. Stop it short of the truck's
-             back wheel and let the bucket, which sticks out past that tire, hang over the bed. */
           var tireTarget = truckBox.left + truckBox.width * 0.2 - 36;
           moveTo(alignBucket(tireTarget, 0.84), 800, function () {
             if (!alive) return;
@@ -580,7 +828,6 @@
             filled = n;
             pile.className = "pile scoop-" + n;
             truck.className = "truck fill-" + n;
-            /* Let the rocks land, then start the bucket down, then show the number. */
             window.setTimeout(function () {
               if (!alive) return;
               pose = "rest";
@@ -613,6 +860,7 @@
     again.addEventListener("click", function () {
       if (!alive || again.hidden || again.disabled) return;
       alive = false;
+      if (root.removeEventListener) root.removeEventListener("bernie-3d-ready", onReady3D);
       if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf);
       unlockPage();
       if (opts.onAgain) opts.onAgain();
@@ -621,6 +869,12 @@
     document.addEventListener("touchmove", preventScroll, { passive: false });
     lockPage();
     paint();
+
+    if (root.Bernie3D) {
+      setup3DControls(root.Bernie3D);
+    } else if (root.addEventListener) {
+      root.addEventListener("bernie-3d-ready", onReady3D);
+    }
   }
 
   root.BernieDrive = { start: start, scoopSay: scoopSay, scoops: SCOOPS };
