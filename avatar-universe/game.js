@@ -11,6 +11,7 @@
   var drawer = document.getElementById("au-drawer");
   var drawerToggle = document.getElementById("au-drawer-toggle");
   var sfxBtn = document.getElementById("sfx-toggle");
+  var styleBtn = document.getElementById("style-mode-toggle");
   var drawerOpen = true;
 
   function setDrawerOpen(open) {
@@ -33,6 +34,26 @@
     sfxBtn.textContent = muted ? "🔇" : "🔊";
     sfxBtn.setAttribute("aria-label", muted ? "Unmute sound effects" : "Mute sound effects");
     sfxBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+  }
+
+  function currentStyleName() {
+    if (window.AUWorld3D && window.AUWorld3D.getRenderStyle) {
+      return window.AUWorld3D.getRenderStyle();
+    }
+    try {
+      var saved = window.localStorage.getItem("au_render_style");
+      if (saved === "classic" || saved === "realistic") return saved;
+    } catch (err) { /* ignore */ }
+    return "realistic";
+  }
+
+  function paintStyleBtn(style) {
+    if (!styleBtn) return;
+    var real = (style || currentStyleName()) !== "classic";
+    styleBtn.classList.toggle("is-classic", !real);
+    styleBtn.setAttribute("aria-pressed", real ? "true" : "false");
+    styleBtn.setAttribute("aria-label", real ? "Realistic 3D mode on. Tap for Classic stylized look." : "Classic stylized mode on. Tap for Realistic 3D look.");
+    styleBtn.innerHTML = (real ? "✨" : "🎨") + ' <span class="au-pill-txt">' + (real ? "Realistic" : "Classic") + "</span>";
   }
 
   function show(id) {
@@ -97,6 +118,29 @@
     sfxBtn.addEventListener("click", function () {
       window.AUSfx.toggle();
       paintSfxBtn();
+    });
+  }
+
+  if (styleBtn) {
+    paintStyleBtn();
+    styleBtn.addEventListener("click", function () {
+      if (window.AUSfx) window.AUSfx.play("tap");
+      if (window.AUWorld3D && window.AUWorld3D.toggleRenderStyle) {
+        var next = window.AUWorld3D.toggleRenderStyle();
+        paintStyleBtn(next);
+      } else {
+        try {
+          var fallback = currentStyleName() === "realistic" ? "classic" : "realistic";
+          window.localStorage.setItem("au_render_style", fallback);
+          paintStyleBtn(fallback);
+        } catch (err) { /* ignore */ }
+      }
+    });
+    window.addEventListener("au-render-style-change", function (ev) {
+      paintStyleBtn(ev && ev.detail && ev.detail.style);
+    });
+    window.addEventListener("au-world3d-ready", function () {
+      paintStyleBtn();
     });
   }
 

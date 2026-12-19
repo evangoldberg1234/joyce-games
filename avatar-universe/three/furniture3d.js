@@ -1,7 +1,8 @@
 /* Stylized 3D Furniture, Exterior Houses, and Walk-In Dollhouse Interior builder. */
 import * as THREE from '../vendor/three.module.min.js';
-import { stdMat, woodTexture, wallpaperTexture, rugTexture, paintingTexture } from './materials.js';
+import { stdMat, woodTexture, wallpaperTexture, rugTexture, paintingTexture, isRealistic, createNaturalTree } from './materials.js';
 import { createAvatar3D } from './avatar3d.js';
+import { createContactShadow } from './pbr.js';
 
 export const ROOM_COLS = 4;
 export const ROOM_ROWS = 3;
@@ -44,11 +45,12 @@ export function cellOf(x, z) {
 
 export function createFurniture3D(kind, trimColor = '#7c5cff') {
   const g = new THREE.Group();
-  const woodMat = stdMat('#d49b63', { roughness: 0.62, map: woodTexture('#d9a46c', '#bf854c') });
-  const darkWood = stdMat('#8d5b34', { roughness: 0.68 });
-  const creamMat = stdMat('#fffdf6', { roughness: 0.65 });
-  const trimMat = stdMat(trimColor, { roughness: 0.52 });
-  const goldMat = stdMat('#ffd23f', { roughness: 0.25, metalness: 0.45 });
+  const real = isRealistic();
+  const woodMat = stdMat('#c9945e', { kind: 'wood', varnished: true, roughness: 0.56, map: woodTexture('#d9a46c', '#bf854c') });
+  const darkWood = stdMat('#7a4e2d', { kind: 'wood', varnished: false, roughness: 0.68 });
+  const creamMat = stdMat('#fffdf6', { kind: 'fabric', roughness: 0.72 });
+  const trimMat = stdMat(trimColor, { kind: 'fabric', roughness: 0.65 });
+  const goldMat = stdMat('#ffd23f', { kind: 'gold', roughness: 0.22, metalness: 0.75 });
 
   if (kind === 'bed') {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.26, 1.32), woodMat);
@@ -112,22 +114,26 @@ export function createFurniture3D(kind, trimColor = '#7c5cff') {
   } else if (kind === 'rug') {
     const rug = new THREE.Mesh(
       new THREE.CylinderGeometry(0.86, 0.88, 0.045, 28),
-      stdMat('#ffffff', { roughness: 0.9, map: rugTexture(trimColor, '#ffe14a') })
+      real
+        ? stdMat(trimColor, { kind: 'rug', accent: '#f2c85b', roughness: 0.94 })
+        : stdMat('#ffffff', { roughness: 0.9, map: rugTexture(trimColor, '#ffe14a') })
     );
     rug.position.y = 0.025;
     rug.receiveShadow = true;
     g.add(rug);
   } else if (kind === 'plant') {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.42, 16), stdMat('#e07a5f', { roughness: 0.72 }));
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.42, 16), stdMat('#c4684a', { roughness: 0.82, metalness: 0.02 }));
     pot.position.y = 0.21;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 18), stdMat('#d46c50', { roughness: 0.72 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 8, 18), stdMat('#b35b3f', { roughness: 0.82 }));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.4;
-    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 14), stdMat('#5c3d28', { roughness: 0.9 }));
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 14), stdMat('#4d3523', { kind: 'bark', roughness: 0.95 }));
     soil.position.y = 0.4;
-    const leafMat = stdMat('#43b862', { roughness: 0.55 });
-    const leafLight = stdMat('#72db80', { roughness: 0.5 });
+    const leafMat = stdMat('#3d8a45', { kind: 'leaf', roughness: 0.6 });
+    const leafLight = stdMat('#58a64f', { kind: 'leaf', roughness: 0.56 });
     g.add(pot, rim, soil);
+    const frondGroup = new THREE.Group();
+    if (real) { frondGroup.userData.sway = true; frondGroup.userData.swayPhase = 1.1; }
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
       const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), i % 2 === 0 ? leafMat : leafLight);
@@ -135,14 +141,15 @@ export function createFurniture3D(kind, trimColor = '#7c5cff') {
       leaf.position.set(Math.cos(a) * 0.18, 0.65 + (i % 2) * 0.14, Math.sin(a) * 0.18);
       leaf.rotation.y = -a;
       leaf.rotation.z = 0.38;
-      g.add(leaf);
+      frondGroup.add(leaf);
     }
+    g.add(frondGroup);
   } else if (kind === 'window') {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.24, 0.14), creamMat);
     frame.position.set(0, 1.55, -0.35);
     const pane = new THREE.Mesh(
       new THREE.BoxGeometry(1.16, 1.02, 0.16),
-      stdMat('#b5ecff', { roughness: 0.15, emissive: '#7cd8ff', emissiveIntensity: 0.45 })
+      stdMat(real ? '#9cd4f5' : '#b5ecff', { kind: 'glass', roughness: 0.08, emissive: '#7cd8ff', emissiveIntensity: real ? 0.35 : 0.45 })
     );
     pane.position.set(0, 1.55, -0.34);
     const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.08, 0.18), creamMat);
@@ -229,7 +236,7 @@ export function createFurniture3D(kind, trimColor = '#7c5cff') {
   } else if (kind === 'flowers') {
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.44, 16), woodMat);
     stand.position.y = 0.22;
-    const vase = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), stdMat('#9be3ff', { roughness: 0.2, metalness: 0.1 }));
+    const vase = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), stdMat('#9be3ff', { kind: 'glass', roughness: 0.08, metalness: 0.08, transparent: true, opacity: real ? 0.78 : 1 }));
     vase.scale.set(0.85, 1.2, 0.85);
     vase.position.y = 0.66;
     g.add(stand, vase);
@@ -264,34 +271,59 @@ export function createExteriorHouse3D(house = {}, scale = 1) {
   const wallColor = lookupColor('walls', house.wall, '#ffe0f0');
   const trimColor = lookupColor('trims', house.trim, '#7c5cff');
   const style = house.style || 'cottage';
+  const real = isRealistic();
 
   const g = new THREE.Group();
-  const wallMat = stdMat(wallColor, { roughness: 0.62 });
-  const trimMat = stdMat(trimColor, { roughness: 0.5 });
-  const doorMat = stdMat('#8d5b34', { roughness: 0.58 });
-  const winMat = stdMat('#fff3b0', { roughness: 0.2, emissive: '#ffcf56', emissiveIntensity: 0.55 });
-  const whiteMat = stdMat('#fffdf8', { roughness: 0.55 });
+  const wallKind = style === 'castle' ? 'stone' : style === 'candy' ? 'candy' : style === 'cloud' ? 'fabric' : 'siding';
+  const roofKind = style === 'candy' ? 'candy' : style === 'castle' ? 'stone' : 'roof';
+  const wallMat = stdMat(wallColor, { kind: wallKind, repeat: [1.8, 1.3], roughness: 0.62 });
+  const trimMat = stdMat(trimColor, { kind: roofKind, repeat: [2.4, 1.8], roughness: 0.5 });
+  const doorMat = stdMat('#7a4e2d', { kind: 'wood', varnished: true, repeat: [1, 1], roughness: 0.58 });
+  const winMat = stdMat(real ? '#ffe7a6' : '#fff3b0', { kind: 'glass', roughness: 0.08, emissive: '#ffcf56', emissiveIntensity: real ? 0.65 : 0.55 });
+  const whiteMat = stdMat('#f6f3ec', { kind: 'plaster', roughness: 0.62 });
+  const brassMat = stdMat('#e5c158', { kind: 'gold', roughness: 0.2, metalness: 0.85 });
 
-  // Cozy stone/wood foundation pad
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.48, 0.16, 20), stdMat('#e9e2d6', { roughness: 0.8 }));
+  // Cozy stone/flagstone foundation pad
+  const pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.38, 1.48, 0.16, 20),
+    stdMat('#cfc7b8', { kind: 'stone', repeat: [2.2, 2.2], roughness: 0.85 })
+  );
   pad.position.y = 0.08;
   g.add(pad);
+  if (real) {
+    const sh = createContactShadow(1.85, 0.72);
+    sh.position.y = 0.012;
+    g.add(sh);
+    // Cute stepping stone leading out the front door
+    for (let s = 0; s < 2; s++) {
+      const stone = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24 - s * 0.03, 0.26 - s * 0.03, 0.06, 8),
+        stdMat('#c8bfb0', { kind: 'stone', repeat: [1, 1] })
+      );
+      stone.position.set(s === 0 ? 0.06 : -0.1, 0.03, 1.56 + s * 0.52);
+      stone.receiveShadow = true;
+      g.add(stone);
+    }
+  }
 
   if (style === 'tree') {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.52, 1.2, 14), doorMat);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.52, 1.2, 14), stdMat('#6b4d33', { kind: 'bark' }));
     trunk.position.y = 0.62;
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.2), wallMat);
     cabin.position.y = 1.42;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(1.18, 0.78, 4), trimMat);
     roof.rotation.y = Math.PI / 4;
     roof.position.y = 2.28;
-    const leafMat = stdMat('#43b862', { roughness: 0.65 });
+    const leafMat = stdMat('#3c7a38', { kind: 'leaf', roughness: 0.65 });
+    const leafGroup = new THREE.Group();
+    if (real) { leafGroup.userData.sway = true; leafGroup.userData.swayPhase = 0.8; }
     for (const [x, y, z, r] of [[-0.85, 1.7, -0.35, 0.65], [0.88, 1.8, -0.2, 0.62], [0, 2.55, -0.45, 0.72]]) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), leafMat);
+      const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, real ? 1 : 0), leafMat);
       leaf.position.set(x, y, z);
-      g.add(leaf);
+      leafGroup.add(leaf);
     }
-    const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.08), stdMat('#d49b63', { roughness: 0.6 }));
+    g.add(leafGroup);
+    const ladder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.08), stdMat('#b88450', { kind: 'wood', roughness: 0.6 }));
     ladder.position.set(0, 0.58, 0.58);
     g.add(trunk, cabin, roof, ladder);
   } else if (style === 'castle') {
@@ -346,22 +378,26 @@ export function createExteriorHouse3D(house = {}, scale = 1) {
     door.position.set(0, 0.78, 0.85);
     g.add(dome, arch, door);
   } else {
-    // cottage
+    // cottage with shingled roof, brick chimney, reflective glass windows & brass knob
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.18, 1.44), wallMat);
     body.position.y = 0.74;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(1.52, 0.92, 4), trimMat);
     roof.rotation.y = Math.PI / 4;
     roof.position.y = 1.76;
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.28), trimMat);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.28), stdMat('#b5644a', { kind: 'brick', repeat: [0.8, 1.2] }));
     chimney.position.set(0.55, 1.92, -0.3);
     const door = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.08), doorMat);
     door.position.set(0, 0.5, 0.72);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), brassMat);
+    knob.position.set(0.13, 0.48, 0.78);
     for (const sx of [-0.52, 0.52]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.08), winMat);
+      const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.09), whiteMat);
+      winFrame.position.set(sx, 0.84, 0.71);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.1), winMat);
       win.position.set(sx, 0.84, 0.72);
-      g.add(win);
+      g.add(winFrame, win);
     }
-    g.add(body, roof, chimney, door);
+    g.add(body, roof, chimney, door, knob);
   }
 
   g.scale.setScalar(scale);
@@ -372,13 +408,14 @@ export function createExteriorHouse3D(house = {}, scale = 1) {
 /* Walk-in 3D Dollhouse Interior Diorama for Houses mode. */
 export function buildHouseDiorama(house, avatars, selectedItem, popKey) {
   const group = new THREE.Group();
+  const real = isRealistic();
   const wallColor = lookupColor('walls', house.wall, '#ffe0f0');
   const trimColor = lookupColor('trims', house.trim, '#7c5cff');
 
   // Floating sunny meadow island surrounding the dollhouse so the 3D scene feels alive
   const meadow = new THREE.Mesh(
-    new THREE.CylinderGeometry(11.5, 8.6, 2.2, 32),
-    stdMat('#6fd67c', { roughness: 0.85 })
+    new THREE.CylinderGeometry(11.5, 8.6, 2.2, 36),
+    stdMat('#6fd67c', { kind: 'grass', repeat: [3.5, 3.5], roughness: 0.9 })
   );
   meadow.position.y = -1.22;
   meadow.receiveShadow = true;
@@ -386,43 +423,89 @@ export function buildHouseDiorama(house, avatars, selectedItem, popKey) {
 
   const rimDirt = new THREE.Mesh(
     new THREE.CylinderGeometry(8.6, 5.2, 1.8, 24),
-    stdMat('#c99562', { roughness: 0.9 })
+    stdMat('#9c7754', { kind: 'stone', repeat: [3.2, 1.4], roughness: 0.95 })
   );
   rimDirt.position.y = -3.1;
   group.add(rimDirt);
 
-  // Little decorative garden trees & flowers outside the room
+  // Decorative garden trees, bushes & stepping-stone walkway outside the room
   const treeSpots = [[-7.2, -4.6], [7.3, -4.2], [-7.8, 2.5], [7.6, 2.2]];
-  for (const [tx, tz] of treeSpots) {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 10), stdMat('#9c683d', { roughness: 0.75 }));
-    trunk.position.set(tx, 0.45, tz);
-    trunk.castShadow = true;
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 12), stdMat('#4cc469', { roughness: 0.7 }));
-    crown.position.set(tx, 1.55, tz);
-    crown.castShadow = true;
-    group.add(trunk, crown);
+  treeSpots.forEach(([tx, tz], idx) => {
+    if (real) {
+      const tree = createNaturalTree(idx % 2 === 0 ? 'oak' : 'pine', 1.05 + (idx % 2) * 0.14, idx + 3);
+      tree.position.set(tx, -0.1, tz);
+      group.add(tree);
+      const tShadow = createContactShadow(1.35, 0.58);
+      tShadow.position.set(tx, -0.1, tz);
+      group.add(tShadow);
+    } else {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.1, 10), stdMat('#9c683d', { roughness: 0.75 }));
+      trunk.position.set(tx, 0.45, tz);
+      trunk.castShadow = true;
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 12), stdMat('#4cc469', { roughness: 0.7 }));
+      crown.position.set(tx, 1.55, tz);
+      crown.castShadow = true;
+      group.add(trunk, crown);
+    }
+  });
+
+  if (real) {
+    // Cozy flagstone garden walkway leading from front of the dollhouse
+    for (let s = 0; s < 5; s++) {
+      const stone = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.58 - (s % 2) * 0.08, 0.62 - (s % 2) * 0.08, 0.08, 9),
+        stdMat('#c9c1b2', { kind: 'stone', repeat: [1, 1] })
+      );
+      stone.position.set((s % 2 === 0 ? 0.16 : -0.16), -0.08, 3.9 + s * 1.15);
+      stone.receiveShadow = true;
+      stone.castShadow = true;
+      group.add(stone);
+    }
+    // Natural shrub clusters flanking the terrace
+    const bushMat = stdMat('#3f7a38', { kind: 'leaf' });
+    const flowerCols = ['#f2d76d', '#eb9eb8', '#f5f2e6'];
+    [[-5.3, 3.9], [5.4, 3.8], [-5.9, -1.0], [5.8, -1.4]].forEach(([bx, bz], i) => {
+      const bush = new THREE.Group();
+      bush.position.set(bx, 0.25, bz);
+      bush.userData.sway = true;
+      bush.userData.swayPhase = i * 1.4;
+      for (let k = 0; k < 3; k++) {
+        const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + (k === 0 ? 0.15 : 0), 1), bushMat);
+        b.position.set((k - 1) * 0.36, (k === 0 ? 0.12 : 0), (k % 2) * 0.18);
+        b.castShadow = true;
+        b.receiveShadow = true;
+        bush.add(b);
+      }
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), stdMat(flowerCols[i % flowerCols.length], { roughness: 0.6 }));
+      fl.position.set(0.18, 0.42, 0.26);
+      bush.add(fl);
+      group.add(bush);
+    });
   }
 
-  // Room foundation plinth
+  // Room foundation plinth (stone in realistic mode)
   const plinth = new THREE.Mesh(
     new THREE.BoxGeometry(ROOM_W + 0.8, 0.36, ROOM_D + 0.8),
-    stdMat(trimColor, { roughness: 0.55 })
+    real
+      ? stdMat('#c4bbb0', { kind: 'stone', repeat: [3.5, 1.0], roughness: 0.85 })
+      : stdMat(trimColor, { roughness: 0.55 })
   );
   plinth.position.y = -0.18;
   plinth.receiveShadow = true;
   group.add(plinth);
 
   // Cozy hardwood floor (raycast target!)
-  const floorMat = stdMat('#f4d8ae', { roughness: 0.55, map: woodTexture('#f0cfa0', '#d8b07b') });
+  const floorMat = stdMat('#d8b07b', { kind: 'wood', varnished: true, repeat: [2.8, 2.2], roughness: 0.55, map: woodTexture('#f0cfa0', '#d8b07b') });
   const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.14, ROOM_D), floorMat);
   floor.position.y = -0.05;
   floor.receiveShadow = true;
   floor.name = 'house-floor';
   group.add(floor);
 
-  // Subtle floor grid guide lines (very soft, non-intrusive)
+  // Subtle floor grid guide lines (cleanly hidden in Realistic Mode so hardwood planks shine!)
   const gridGroup = new THREE.Group();
-  const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.22 });
+  gridGroup.visible = !real;
+  const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2 });
   for (let c = 1; c < ROOM_COLS; c++) {
     const x = -ROOM_W / 2 + c * CELL_W;
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, ROOM_D - 0.1), lineMat);
@@ -440,8 +523,10 @@ export function buildHouseDiorama(house, avatars, selectedItem, popKey) {
   // Cutaway walls (back + left + right) so orbiting front & sides always shows inside cleanly
   const wallH = 3.15;
   const wallT = 0.28;
-  const wallMat = stdMat('#ffffff', { roughness: 0.72, map: wallpaperTexture(wallColor) });
-  const trimMat = stdMat(trimColor, { roughness: 0.48 });
+  const wallMat = real
+    ? stdMat(wallColor, { kind: 'plaster', roughness: 0.85 })
+    : stdMat('#ffffff', { roughness: 0.72, map: wallpaperTexture(wallColor) });
+  const trimMat = stdMat(trimColor, { kind: house.style === 'castle' ? 'stone' : 'roof', repeat: [3, 1.2], roughness: 0.48 });
 
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W + wallT * 2, wallH, wallT), wallMat);
   backWall.position.set(0, wallH / 2, -ROOM_D / 2 - wallT / 2);
@@ -510,7 +595,7 @@ export function buildHouseDiorama(house, avatars, selectedItem, popKey) {
     eave.scale.set(0.62, 1, 0.72);
     eave.position.set(0, wallH + 0.54, -ROOM_D / 2 - 0.15);
     eave.castShadow = true;
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.95, 0.65), stdMat('#e07a5f', { roughness: 0.65 }));
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.95, 0.65), stdMat('#b5644a', { kind: 'brick', repeat: [1, 1.4], roughness: 0.75 }));
     chimney.position.set(2.6, wallH + 0.92, -ROOM_D / 2 - 0.25);
     chimney.castShadow = true;
     group.add(eave, chimney);
@@ -539,6 +624,11 @@ export function buildHouseDiorama(house, avatars, selectedItem, popKey) {
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.035;
       piece.add(ring);
+    }
+    if (real && item.kind !== 'rug' && item.kind !== 'window' && item.kind !== 'art') {
+      const fShadow = createContactShadow(item.kind === 'bed' || item.kind === 'couch' ? 0.92 : 0.52, 0.55);
+      fShadow.position.y = 0.008;
+      piece.add(fShadow);
     }
     furnitureMeshes.push(piece);
     group.add(piece);

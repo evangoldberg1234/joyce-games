@@ -1,6 +1,6 @@
 /* Playable 3D Mini-Games: Star Dash, Cloud Hopper (Obby), and 3D Maze Run. */
 import * as THREE from '../vendor/three.module.min.js';
-import { stdMat, biomeGroundTexture } from './materials.js';
+import { stdMat, biomeGroundTexture, isRealistic } from './materials.js';
 import { createAvatar3D, animateAvatar3D, triggerAvatarEmote } from './avatar3d.js';
 import { buildPlanetDiorama } from './planet3d.js';
 
@@ -15,7 +15,8 @@ function lookupColor(listName, id, fallback) {
 
 function makeTreatMesh(kind) {
   const color = lookupColor('treats', kind, '#ffe14a');
-  const mat = stdMat(color, { roughness: 0.2, metalness: 0.25, emissive: color, emissiveIntensity: 0.42 });
+  const matKind = kind === 'gem' ? 'gem' : kind === 'candy' ? 'candy' : kind === 'coin' || kind === 'star' ? 'gold' : '';
+  const mat = stdMat(color, { kind: matKind, roughness: 0.18, metalness: kind === 'coin' || kind === 'star' ? 0.8 : 0.15, emissive: color, emissiveIntensity: 0.38 });
   const g = new THREE.Group();
   if (kind === 'gem') {
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), mat);
@@ -109,7 +110,7 @@ function makeHazardMesh(kind) {
     arm.rotation.z = -0.6;
     g.add(stem, arm);
   } else {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), stdMat('#727996', { roughness: 0.8 }));
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), stdMat('#727996', { kind: 'stone', roughness: 0.85 }));
     rock.scale.set(1.1, 0.9, 1.0);
     g.add(rock);
   }
@@ -336,14 +337,16 @@ export class MiniGame3D {
     // Ground slab
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(size * cellSize + 1.6, 0.7, size * cellSize + 1.6),
-      stdMat('#ffffff', { roughness: 0.78, map: biomeGroundTexture(biome) })
+      isRealistic()
+        ? stdMat('#ffffff', { kind: 'biome', biome })
+        : stdMat('#ffffff', { roughness: 0.78, map: biomeGroundTexture(biome) })
     );
     floor.position.y = -0.35;
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    const wallMat = stdMat(bInfo.deep || '#3d22a8', { roughness: 0.52 });
-    const capMat = stdMat(bInfo.accent || '#ffe14a', { roughness: 0.4 });
+    const wallMat = stdMat(bInfo.deep || '#3d22a8', { kind: isRealistic() ? 'stone' : '', repeat: [1.8, 0.8], roughness: 0.65 });
+    const capMat = stdMat(bInfo.accent || '#ffe14a', { kind: isRealistic() ? 'stone' : '', repeat: [2.0, 0.4], roughness: 0.45 });
     const wallH = 1.45;
     const wallT = 0.36;
 
