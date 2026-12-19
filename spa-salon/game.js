@@ -1,5 +1,6 @@
 /* Spa Salon
-   Style one guest at a time. Hair is tried on the mannequin, then put on the guest.
+   Style one guest at a time in a 3D sunlit boutique salon.
+   Hair is tried on the 3D mannequin, then put on the guest.
    Makeup, skincare, and nails go straight on the guest.
    Dig a hole is a silly extra station. It does not change the 40 / 20 / 5 / 0 look.
    The first finished dig adds 5 style points, kept in this game.
@@ -12,14 +13,17 @@
   var app = document.getElementById("app");
   var howtoBtn = document.getElementById("howto-btn");
   var stylePill = document.getElementById("style-pill");
+  var sfxBtn = document.getElementById("sfx-btn");
 
   var store = loadStore();
   var screen = "lobby";
   var howtoOpen = false;
   var guestId = null;
   var tab = "hair";
+  var camPreset = "hair";
   var tryHair = null;
   var look = blankLook();
+  var flair = { highlight: "none", accessory: "none", nailArt: "solid" };
   var note = "";
   var retrying = false;
   var report = null;
@@ -27,16 +31,95 @@
   var DIG_GOAL = 8;
   var DIG_BONUS = 5;
 
+  var HIGHLIGHT_OPTS = [
+    { id: "none", label: "Natural", swatch: "#e8d2c0" },
+    { id: "rosegold", label: "Rose", swatch: "#f7a9c8" },
+    { id: "sunlit", label: "Gold", swatch: "#ffe38a" },
+    { id: "lilac", label: "Lilac", swatch: "#c79dff" },
+    { id: "ocean", label: "Aqua", swatch: "#67e0e8" }
+  ];
+
+  var ACCESSORY_OPTS = [
+    { id: "none", label: "None" },
+    { id: "tiara", label: "👑 Tiara" },
+    { id: "bow", label: "🎀 Bow" },
+    { id: "pearls", label: "🤍 Pearls" },
+    { id: "stars", label: "⭐ Stars" }
+  ];
+
+  var NAIL_ART_OPTS = [
+    { id: "solid", label: "Glossy" },
+    { id: "glitter", label: "✨ Glitter" },
+    { id: "pearls", label: "🤍 Pearls" },
+    { id: "hearts", label: "💖 Hearts" },
+    { id: "stars", label: "⭐ Stars" }
+  ];
+
+  var CAM_VIEWS = [
+    { id: "salon", label: "🪞 Salon" },
+    { id: "face", label: "✨ Face" },
+    { id: "hair", label: "💇 Hair" },
+    { id: "nails", label: "💅 Nails" }
+  ];
+
+  /* Gentle tactile WebAudio chimes. Created lazily ONLY on user interaction (never autoplays). */
+  var sfxMuted = false;
+  var audioCtx = null;
+
+  function playChime(kind) {
+    if (sfxMuted) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var now = audioCtx.currentTime;
+      var notes = kind === "win"
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : kind === "apply"
+          ? [587.33, 783.99, 987.77]
+          : kind === "dig"
+            ? [196, 155]
+            : [523.25, 659.25];
+      notes.forEach(function (freq, idx) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = kind === "dig" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.055);
+        gain.gain.exponentialRampToValueAtTime(kind === "dig" ? 0.08 : 0.06, now + idx * 0.055 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.055);
+        osc.stop(now + idx * 0.055 + 0.22);
+      });
+    } catch (err) {
+      /* Audio is optional. */
+    }
+  }
+
+  if (sfxBtn) {
+    sfxBtn.addEventListener("click", function () {
+      sfxMuted = !sfxMuted;
+      sfxBtn.textContent = sfxMuted ? "🔇" : "🔊";
+      sfxBtn.setAttribute("aria-pressed", sfxMuted ? "true" : "false");
+      if (!sfxMuted) playChime("tap");
+    });
+  }
+
   function tone(key, fallback, vars) {
     if (window.JoyceStyle && typeof window.JoyceStyle.t === "function") {
       return window.JoyceStyle.t(key, fallback, vars);
     }
     return fallback;
   }
+
   var digProgress = 0;
   var digDone = false;
   var digTimer = null;
   var ignoreDigClick = false;
+  var pendingStudioOpts = null;
 
   try {
     if (!localStorage.getItem(HOWTO_KEY)) howtoOpen = true;
@@ -141,8 +224,10 @@
   function openGuest(id, isRetry) {
     guestId = id;
     tab = "hair";
+    camPreset = "hair";
     tryHair = null;
     look = blankLook();
+    flair = { highlight: "none", accessory: "none", nailArt: "solid" };
     stopDigging();
     digProgress = 0;
     digDone = false;
@@ -151,8 +236,9 @@
     var guest = guestById(id);
     note = isRetry
       ? guest.name + " is ready for another try. Match the look list."
-      : "Tap a hair style. It shows up on the mannequin.";
+      : "Tap a hair style. It shows up on the 3D mannequin.";
     screen = "salon";
+    pendingStudioOpts = { resetCamera: "hair" };
   }
 
   function nextGuestAfter(id) {
@@ -211,7 +297,13 @@
     };
     screen = "score";
     note = "";
-    if (band.points === 40) burst();
+    pendingStudioOpts = { resetCamera: "score", sparkleGuest: band.points >= 20 };
+    if (band.points === 40) {
+      burst();
+      playChime("win");
+    } else if (band.won) {
+      playChime("apply");
+    }
     render();
   }
 
@@ -271,6 +363,7 @@
       saveStore();
       paintStyle();
       burst();
+      playChime("win");
     }
     var yay = document.getElementById("dig-yay");
     if (yay) {
@@ -295,6 +388,7 @@
       return;
     }
     digProgress += 1;
+    playChime("dig");
     if (digProgress >= DIG_GOAL) {
       digProgress = DIG_GOAL;
       digDone = true;
@@ -412,6 +506,7 @@
     }, 1600);
   }
 
+  /* Compact stylized 2D portrait for lobby & party cards */
   function addHairPieces(doll, style) {
     var hair = el("div", "hair hair-" + (style || "none"));
     if (style === "bun") {
@@ -517,12 +612,49 @@
     parent.appendChild(doll);
   }
 
+  function syncStudio3D(hostEl, scoreMode) {
+    var studio = window.SpaStudio3D;
+    if (!studio) return;
+    if (!hostEl) {
+      studio.pause();
+      return;
+    }
+    var guest = scoreMode && report ? guestById(report.guestId) : currentGuest();
+    var activeLook = scoreMode && report ? report.look : look;
+    studio.mount(hostEl);
+    var opts = pendingStudioOpts || {};
+    pendingStudioOpts = null;
+    studio.updateLook({
+      guest: guest,
+      hairId: activeLook.hair,
+      tryHairId: scoreMode ? null : tryHair,
+      makeupId: activeLook.makeup,
+      skinId: activeLook.skin,
+      nailId: activeLook.nails,
+      highlight: flair.highlight,
+      accessory: flair.accessory,
+      nailArt: flair.nailArt,
+      scoreMode: !!scoreMode
+    }, opts);
+    if (opts.transfer) {
+      studio.triggerTransferBurst();
+    }
+    if (opts.resetCamera) {
+      studio.setCameraPreset(opts.resetCamera, true);
+    } else if (opts.glideCamera) {
+      studio.setCameraPreset(opts.glideCamera, false);
+    }
+  }
+
   function renderLobby() {
-    app.appendChild(el("p", "kicker", tone("spa.kicker", "The salon is open")));
-    app.appendChild(el("h1", null, "Spa Salon"));
-    app.appendChild(el("p", "subline", tone("spa.sub", "Test hair on the mannequin, then dress the guest. Style points stay inside this game.")));
+    if (window.SpaStudio3D) window.SpaStudio3D.pause();
+    var hero = el("div", "lobby-hero");
+    hero.appendChild(el("p", "kicker", tone("spa.kicker", "The 3D boutique salon is open")));
+    hero.appendChild(el("h1", null, "Spa Salon"));
+    hero.appendChild(el("p", "subline", tone("spa.sub", "Style 3D hair on the mannequin, pamper your guest with makeup, spa masks & glossy nails.")));
     var progress = el("p", "progress", readyCount() + " of " + LOOKS.guests.length + " guests look ready · " + totalPoints() + " style points");
-    app.appendChild(progress);
+    hero.appendChild(progress);
+    app.appendChild(hero);
 
     var grid = el("div", "guest-grid");
     LOOKS.guests.forEach(function (guest) {
@@ -545,8 +677,9 @@
       card.appendChild(el("span", "guest-name", guest.name));
       card.appendChild(el("span", "guest-wish", guest.wish));
       card.appendChild(el("span", "guest-best", best == null ? "Not styled yet" : "Best " + best + " style points"));
-      if (best != null && best >= 20) card.appendChild(el("span", "ready-pill", "Ready"));
+      if (best != null && best >= 20) card.appendChild(el("span", "ready-pill", "✨ Ready"));
       card.addEventListener("click", function () {
+        playChime("tap");
         openGuest(guest.id, best != null && best < 20);
         render();
       });
@@ -554,10 +687,12 @@
     });
     app.appendChild(grid);
     if (readyCount() === LOOKS.guests.length) {
-      app.appendChild(makeButton("See the sparkling salon", "big-btn warm", function () {
+      var partyBtn = el("div", "lobby-foot");
+      partyBtn.appendChild(makeButton("✨ See the sparkling salon", "big-btn warm", function () {
         screen = "party";
         render();
       }));
+      app.appendChild(partyBtn);
     }
   }
 
@@ -566,57 +701,68 @@
     var salon = el("section", "salon" + (tab === "dig" ? " is-digging-tab" : ""));
     salon.setAttribute("data-screen", "salon");
 
+    /* Interactive 3D Boutique Salon Stage (hidden when Dig station is open) */
+    var studioHost = null;
+    if (tab !== "dig") {
+      var stage = el("div", "studio-stage");
+      studioHost = el("div", "studio-viewport");
+      studioHost.id = "studio-viewport";
+      stage.appendChild(studioHost);
+
+      /* Top status badges over 3D scene */
+      var badges = el("div", "studio-badges");
+      var hairOn = look.hair ? LOOKS.find("hair", look.hair) : null;
+      var tried = tryHair ? LOOKS.find("hair", tryHair) : null;
+      badges.appendChild(el("span", "studio-badge guest-badge", guest.name + ": " + (hairOn ? hairOn.name : "Waiting for hair")));
+      badges.appendChild(el("span", "studio-badge man-badge", "Mannequin: " + (tried ? tried.name : "Try hair")));
+      stage.appendChild(badges);
+
+      /* Bottom camera view presets over 3D scene */
+      var camBar = el("div", "cam-bar");
+      camBar.setAttribute("role", "group");
+      camBar.setAttribute("aria-label", "Camera views");
+      CAM_VIEWS.forEach(function (view) {
+        var cBtn = document.createElement("button");
+        cBtn.type = "button";
+        cBtn.className = "cam-pill" + (camPreset === view.id ? " is-on" : "");
+        cBtn.textContent = view.label;
+        cBtn.setAttribute("aria-pressed", camPreset === view.id ? "true" : "false");
+        cBtn.addEventListener("click", function () {
+          camPreset = view.id;
+          playChime("tap");
+          if (window.SpaStudio3D) window.SpaStudio3D.setCameraPreset(view.id, false);
+          Array.prototype.forEach.call(camBar.querySelectorAll(".cam-pill"), function (b) {
+            b.classList.toggle("is-on", b === cBtn);
+            b.setAttribute("aria-pressed", b === cBtn ? "true" : "false");
+          });
+        });
+        camBar.appendChild(cBtn);
+      });
+      stage.appendChild(camBar);
+      salon.appendChild(stage);
+    }
+
+    /* Right / Lower Inspector Column: Wish card + Station Tools */
+    var sideCol = el("div", "salon-side");
+
     var wish = el("div", "wish");
-    wish.appendChild(el("p", "kicker", "Guest " + guest.level + " · " + guest.name));
-    wish.appendChild(el("h2", null, guest.wish));
-    wish.appendChild(el("p", "wish-line", guest.line));
+    var wishHead = el("div", "wish-head");
+    wishHead.appendChild(el("span", "kicker", "Guest " + guest.level + " · " + guest.name));
+    wishHead.appendChild(el("h2", null, guest.wish));
+    wish.appendChild(wishHead);
+    wish.appendChild(el("p", "wish-line", "“" + guest.line + "”"));
     var chips = el("ul", "wish-list");
     LOOKS.cats.forEach(function (cat) {
       var item = LOOKS.find(cat.id, guest.target[cat.id]);
-      var li = el("li", null, cat.emoji + " " + (item ? item.name : ""));
+      var picked = look[cat.id];
+      var done = !!picked;
+      var matched = picked && picked === guest.target[cat.id];
+      var li = el("li", done ? (matched ? "is-matched" : "is-picked") : "", (matched ? "✓ " : "") + cat.emoji + " " + (item ? item.name : ""));
       chips.appendChild(li);
     });
     wish.appendChild(chips);
     if (retrying) wish.appendChild(el("p", "retry-note", "New try. Match every part of the list."));
-    salon.appendChild(wish);
-
-    var stage = null;
-    if (tab !== "dig") {
-    stage = el("div", "stage");
-    var person = el("figure", "spot");
-    var personDoll = el("div", "doll-wrap");
-    mountDoll(personDoll, {
-      kind: "guest",
-      guest: guest,
-      hairId: look.hair,
-      makeupId: look.makeup,
-      skinId: look.skin,
-      nailId: look.nails
-    });
-    person.appendChild(personDoll);
-    var personCap = el("figcaption");
-    personCap.appendChild(el("strong", null, guest.name));
-    var hairOn = look.hair ? LOOKS.find("hair", look.hair) : null;
-    personCap.appendChild(el("span", null, hairOn ? hairOn.name : "Waiting for hair"));
-    person.appendChild(personCap);
-    stage.appendChild(person);
-
-    var stand = el("figure", "spot mannequin-spot");
-    var mannequinDoll = el("div", "doll-wrap");
-    mountDoll(mannequinDoll, {
-      kind: "mannequin",
-      guest: guest,
-      hairId: tryHair
-    });
-    stand.appendChild(mannequinDoll);
-    var manCap = el("figcaption");
-    manCap.appendChild(el("strong", null, "Mannequin"));
-    var tried = tryHair ? LOOKS.find("hair", tryHair) : null;
-    manCap.appendChild(el("span", null, tried ? tried.name : "Try hair here"));
-    stand.appendChild(manCap);
-    stage.appendChild(stand);
-    salon.appendChild(stage);
-    }
+    sideCol.appendChild(wish);
 
     var tools = el("div", "tools");
     var tabs = el("div", "tabs");
@@ -631,9 +777,22 @@
       button.addEventListener("click", function () {
         stopDigging();
         tab = cat.id;
-        if (cat.id === "hair") note = tryHair ? "Put this hair on " + guest.name + " when you like it." : "Tap a hair style for the mannequin.";
-        else if (cat.id === "dig") note = tone("spa.digHint", "Tap or hold Dig. Something is buried under the grass.");
-        else note = "Tap one. It goes right on " + guest.name + ".";
+        playChime("tap");
+        if (cat.id === "hair") {
+          camPreset = "hair";
+          pendingStudioOpts = { glideCamera: "hair" };
+          note = tryHair ? "Put this hair on " + guest.name + " when you like it." : "Tap a hair style for the 3D mannequin.";
+        } else if (cat.id === "makeup" || cat.id === "skin") {
+          camPreset = "face";
+          pendingStudioOpts = { glideCamera: "face" };
+          note = "Tap one. It goes right on " + guest.name + ".";
+        } else if (cat.id === "nails") {
+          camPreset = "nails";
+          pendingStudioOpts = { glideCamera: "nails" };
+          note = "Pick a glossy polish and nail art for " + guest.name + ".";
+        } else if (cat.id === "dig") {
+          note = tone("spa.digHint", "Tap or hold Dig. Something is buried under the grass.");
+        }
         render();
       });
       tabs.appendChild(button);
@@ -643,40 +802,107 @@
     if (tab === "dig") {
       renderDig(tools);
     } else {
-    var choices = el("div", "choices");
-    var list = LOOKS[tab];
-    list.forEach(function (item) {
-      var on = tab === "hair" ? tryHair === item.id : look[tab] === item.id;
-      var button = document.createElement("button");
-      button.type = "button";
-      button.id = "opt-" + item.id;
-      button.className = "choice" + (on ? " is-on" : "");
-      button.setAttribute("aria-pressed", on ? "true" : "false");
-      var swatch = el("span", "swatch");
-      swatch.style.background = item.swatch;
-      button.appendChild(swatch);
-      button.appendChild(el("span", "choice-name", item.emoji + " " + item.name));
-      button.addEventListener("click", function () {
-        if (tab === "hair") {
-          tryHair = item.id;
-          note = item.name + " is on the mannequin. Put it on " + guest.name + " when it looks right.";
-        } else {
-          look[tab] = item.id;
-          note = item.name + " is on " + guest.name + ".";
-        }
-        render();
+      var choices = el("div", "choices");
+      var list = LOOKS[tab];
+      list.forEach(function (item) {
+        var on = tab === "hair" ? tryHair === item.id : look[tab] === item.id;
+        var button = document.createElement("button");
+        button.type = "button";
+        button.id = "opt-" + item.id;
+        button.className = "choice" + (on ? " is-on" : "");
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+        var swatch = el("span", "swatch");
+        swatch.style.background = item.swatch;
+        button.appendChild(swatch);
+        button.appendChild(el("span", "choice-name", item.emoji + " " + item.name));
+        button.addEventListener("click", function () {
+          playChime("tap");
+          if (tab === "hair") {
+            tryHair = item.id;
+            pendingStudioOpts = { sparkleMannequin: true };
+            note = item.name + " is on the mannequin. Put it on " + guest.name + " when it looks right.";
+          } else {
+            look[tab] = item.id;
+            pendingStudioOpts = tab === "nails" ? { sparkleHands: true } : { sparkleGuest: true };
+            note = item.name + " is on " + guest.name + ".";
+          }
+          render();
+        });
+        choices.appendChild(button);
       });
-      choices.appendChild(button);
-    });
-    tools.appendChild(choices);
-    var live = el("p", "note");
-    live.setAttribute("aria-live", "polite");
-    live.textContent = note;
-    tools.appendChild(live);
+      tools.appendChild(choices);
+
+      /* Bonus 3D studio customization strips (Highlights, Accessories, Nail Art) */
+      if (tab === "hair") {
+        var hiRow = el("div", "flair-row");
+        hiRow.appendChild(el("span", "flair-label", "Highlights"));
+        var hiWrap = el("div", "flair-pills");
+        HIGHLIGHT_OPTS.forEach(function (h) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "flair-pill" + (flair.highlight === h.id ? " is-on" : "");
+          var dot = el("span", "mini-dot");
+          dot.style.background = h.swatch;
+          b.appendChild(dot);
+          b.appendChild(document.createTextNode(h.label));
+          b.addEventListener("click", function () {
+            flair.highlight = h.id;
+            playChime("tap");
+            pendingStudioOpts = { sparkleMannequin: !!tryHair, sparkleGuest: !!look.hair };
+            render();
+          });
+          hiWrap.appendChild(b);
+        });
+        hiRow.appendChild(hiWrap);
+        tools.appendChild(hiRow);
+
+        var accRow = el("div", "flair-row");
+        accRow.appendChild(el("span", "flair-label", "Extra"));
+        var accWrap = el("div", "flair-pills");
+        ACCESSORY_OPTS.forEach(function (a) {
+          var b = makeButton(a.label, "flair-pill" + (flair.accessory === a.id ? " is-on" : ""), function () {
+            flair.accessory = a.id;
+            playChime("tap");
+            pendingStudioOpts = { sparkleGuest: true };
+            render();
+          });
+          accWrap.appendChild(b);
+        });
+        accRow.appendChild(accWrap);
+        tools.appendChild(accRow);
+      } else if (tab === "nails") {
+        var artRow = el("div", "flair-row");
+        artRow.appendChild(el("span", "flair-label", "Nail art"));
+        var artWrap = el("div", "flair-pills");
+        NAIL_ART_OPTS.forEach(function (a) {
+          var b = makeButton(a.label, "flair-pill" + (flair.nailArt === a.id ? " is-on" : ""), function () {
+            flair.nailArt = a.id;
+            playChime("tap");
+            pendingStudioOpts = { sparkleHands: true };
+            render();
+          });
+          artWrap.appendChild(b);
+        });
+        artRow.appendChild(artWrap);
+        tools.appendChild(artRow);
+      }
+
+      var live = el("p", "note");
+      live.setAttribute("aria-live", "polite");
+      live.textContent = note;
+      tools.appendChild(live);
     }
-    salon.appendChild(tools);
+
+    sideCol.appendChild(tools);
+    salon.appendChild(sideCol);
     app.appendChild(salon);
-    if (tab === "dig") paintDig();
+
+    if (tab === "dig") {
+      if (window.SpaStudio3D) window.SpaStudio3D.pause();
+      paintDig();
+    } else {
+      syncStudio3D(studioHost, false);
+    }
 
     var dock = el("div", "dock");
     if (tab === "dig") {
@@ -696,18 +922,22 @@
       render();
     }));
     var apply = makeButton(
-      tryHair ? "Put this hair on " + guest.name : "Pick hair on the mannequin",
-      "big-btn",
+      tryHair ? "Put this hair on " + guest.name : "Pick hair on mannequin",
+      "big-btn" + (tryHair && look.hair !== tryHair ? " ready-hair" : ""),
       function () {
         if (!tryHair) {
           tab = "hair";
+          camPreset = "hair";
+          pendingStudioOpts = { glideCamera: "hair" };
           note = "Tap a hair style. It shows up on the mannequin.";
           render();
           return;
         }
         look.hair = tryHair;
         var picked = LOOKS.find("hair", tryHair);
-        note = guest.name + " has " + (picked ? picked.name : "that hair") + ".";
+        playChime("apply");
+        pendingStudioOpts = { transfer: true };
+        note = guest.name + " has " + (picked ? picked.name : "that hair") + "!";
         render();
       }
     );
@@ -731,16 +961,10 @@
     points.id = "score-points";
     panel.appendChild(points);
     panel.appendChild(el("p", "score-note", scoreBlurb(guest)));
-    var frame = el("div", "score-doll");
-    mountDoll(frame, {
-      kind: "guest",
-      guest: guest,
-      hairId: report.look.hair,
-      makeupId: report.look.makeup,
-      skinId: report.look.skin,
-      nailId: report.look.nails
-    });
-    panel.appendChild(frame);
+
+    var frame3d = el("div", "score-3d");
+    panel.appendChild(frame3d);
+
     var list = el("ul", "match-list");
     report.rows.forEach(function (row) {
       var li = el("li", row.hit ? "hit" : "miss");
@@ -753,6 +977,9 @@
     if (report.improved) panel.appendChild(el("p", "best-note", "New best for " + guest.name + "."));
     panel.appendChild(el("p", "ledger-note", "Style points stay in Spa Salon. Your star bar does not change."));
     app.appendChild(panel);
+
+    syncStudio3D(frame3d, true);
+
     var nextLabel = "Try again";
     if (report.won) nextLabel = nextGuestAfter(guest.id) ? "Next guest" : "See the salon";
     var go = makeButton(nextLabel, "big-btn warm", function () {
@@ -773,6 +1000,7 @@
   }
 
   function renderParty() {
+    if (window.SpaStudio3D) window.SpaStudio3D.pause();
     var panel = el("section", "score-card");
     panel.appendChild(el("p", "kicker", "The spa is glowing"));
     panel.appendChild(el("h1", null, "Every guest looks ready"));
@@ -836,7 +1064,7 @@
     if (!spaSteps.length) {
       spaSteps = [
         "Read the look list. It tells you the hair, makeup, skincare, and nails.",
-        "Tap a hair style. It goes on the mannequin head first.",
+        "Tap a hair style. It goes on the 3D mannequin head first. Drag the 3D view to spin!",
         "Tap Put this hair on the guest when you want them to wear it.",
         "Pick makeup, skincare, and nail polish. Those go right on the guest.",
         "Tap Dig anytime. Tap or hold Dig until a silly surprise pops up. The first time adds 5 style points.",
@@ -888,6 +1116,16 @@
     else renderLobby();
     if (howtoOpen && screen !== "score") renderHowto();
   }
+
+  window.addEventListener("spa-studio3d-ready", function () {
+    if (screen === "salon" && tab !== "dig") {
+      var host = document.getElementById("studio-viewport");
+      if (host) syncStudio3D(host, false);
+    } else if (screen === "score") {
+      var sHost = document.querySelector(".score-3d");
+      if (sHost) syncStudio3D(sHost, true);
+    }
+  });
 
   window.addEventListener("jw-style-change", render);
   render();
