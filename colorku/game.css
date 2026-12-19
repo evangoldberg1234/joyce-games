@@ -1,247 +1,386 @@
-.topbar {
-  position: relative;
-  z-index: 2;
+/* ColorKu 3D — Warm Artisan Wooden Tabletop & Glossy Ceramic Marble UI */
+
+body.game.marbles.ck-body {
+  --wood-dark: #4b2b13;
+  --wood-mid: #7d4d27;
+  --wood-warm: #c58f58;
+  --wood-light: #f3dfbe;
+  --cream: #fffaf0;
+  --ink: #361f0e;
+  --ink-soft: #6c4628;
+  --gold: #f6c438;
+  --gold-deep: #b87e00;
+  --line: #5b3518;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  height: var(--app-h, 100dvh);
+  max-height: var(--app-h, 100dvh);
+  overflow: hidden;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 25% 12%, rgba(255, 248, 224, 0.85) 0%, rgba(247, 226, 190, 0.45) 45%, transparent 72%),
+    radial-gradient(ellipse at 85% 90%, rgba(168, 108, 56, 0.25) 0%, transparent 60%),
+    linear-gradient(165deg, #f7e9d3 0%, #ead1ad 48%, #d9b68a 100%);
+  padding:
+    env(safe-area-inset-top)
+    env(safe-area-inset-right)
+    0
+    env(safe-area-inset-left);
+}
+
+/* Compact injected site chrome so the 3D wooden board gets full viewport breathing room */
+body.ck-body #joyce-chrome {
+  position: relative;
+  z-index: 25;
+  padding: 4px 10px 0 !important;
+  gap: 6px !important;
+  flex: 0 0 auto;
+}
+body.ck-body #joyce-chrome #kid-switch .ks-btn,
+body.ck-body #joyce-chrome #style-level button {
+  min-height: 30px !important;
+  padding: 2px 9px !important;
+  font-size: 13px !important;
+}
+body.ck-body #joyce-chrome #kid-switch .ks-btn {
+  border: 2px solid var(--wood-mid) !important;
+  box-shadow: 0 2px 0 rgba(75, 43, 19, 0.3) !important;
+  background: rgba(255, 250, 240, 0.92) !important;
+  color: var(--ink) !important;
+}
+body.ck-body #joyce-chrome #kid-switch .ks-face {
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 13px !important;
+}
+body.ck-body #joyce-chrome #style-level {
+  border: 2px solid var(--wood-mid) !important;
+  box-shadow: 0 2px 0 rgba(75, 43, 19, 0.3) !important;
+  background: rgba(255, 250, 240, 0.92) !important;
+}
+
+/* ---- TOP BAR ---- */
+.ck-topbar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 15;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 0;
+  padding: 6px 12px 4px;
 }
 
-.home-link,
-.how-btn,
-.action,
-.size-btn,
-.ball-btn,
-.big-btn {
-  min-height: 48px;
-  border-radius: 18px;
-  border: 3px solid var(--line);
-  background: #fff;
-  box-shadow: 0 4px 0 #1d4e96;
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.home-link,
-.how-btn {
+.ck-brand {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 6px 12px;
-  text-decoration: none;
-}
-
-.home-link:active,
-.how-btn:active,
-.action:active,
-.size-btn:active,
-.ball-btn:active,
-.big-btn:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #1d4e96;
-}
-
-.how-btn,
-.size-btn[aria-pressed="true"] {
-  background: var(--sun);
-}
-
-.game-name {
-  margin: 0;
-  flex: 1 1 140px;
-  color: #fff;
-  font-size: clamp(22px, 4vw, 36px);
-  font-weight: 800;
-  text-shadow: 0 3px 0 #1d4e96;
-  text-align: center;
-}
-
-.app {
-  position: relative;
-  z-index: 1;
-  width: min(1100px, 100%);
-  margin: 0 auto;
-  padding: 8px 12px 8px;
-}
-
-.play-layout {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 8px;
-  width: 100%;
-  min-height: 0;
+  min-width: 0;
 }
 
-.level-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: min(720px, 100%);
-  color: #fff;
-  text-shadow: 0 2px 0 rgba(29, 78, 150, 0.35);
+.ck-brand-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: radial-gradient(circle at 34% 28%, #fff3c4 0%, #ff4458 42%, #8e0d22 100%);
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, 0.28), 0 2px 5px rgba(75, 43, 19, 0.32);
 }
 
-.level-line h2 {
+.ck-title {
   margin: 0;
-  font-size: clamp(26px, 4vw, 36px);
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 900;
+  color: var(--wood-dark);
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-.sizes {
+.ck-top-right {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
   gap: 6px;
+  flex-wrap: nowrap;
 }
 
-.size-btn {
-  min-width: 76px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  text-shadow: none;
+.ck-pill {
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  line-height: 1.05;
-}
-
-.size-btn small {
-  display: block;
-  font-size: 12px;
+  min-height: 38px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2.5px solid var(--wood-mid);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 15px;
   font-weight: 800;
-  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(75, 43, 19, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
-.pill {
+.ck-pill:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(75, 43, 19, 0.35);
+}
+
+.ck-how-btn {
+  background: linear-gradient(180deg, #ffe98a 0%, #f7cb45 100%);
+}
+
+.ck-icon-btn {
+  min-width: 38px;
+  padding: 4px 8px;
+  font-size: 17px;
+}
+
+.ck-sizes {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(91, 53, 24, 0.16);
+  border: 2px solid rgba(91, 53, 24, 0.25);
+}
+
+.ck-size-btn {
   min-height: 32px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: #efe6ff;
-  color: #4c2f93;
-  font-size: 16px;
+  background: transparent;
+  color: var(--wood-dark);
+  font-size: 14px;
   font-weight: 800;
-  text-shadow: none;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
-.legend {
-  margin: 0;
-  width: min(720px, 100%);
-  color: #fff;
-  text-align: center;
-  font-size: 18px;
-  line-height: 1.25;
-  text-shadow: 0 2px 0 rgba(29, 78, 150, 0.28);
+.ck-size-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #6f411e 0%, #4d2a10 100%);
+  color: #fff6e0;
+  box-shadow: 0 2px 5px rgba(54, 31, 14, 0.32);
 }
 
-.board-card {
-  background: rgba(255, 255, 255, 0.96);
-  border: 4px solid var(--line);
-  border-radius: 24px;
-  box-shadow: var(--shadow);
-  padding: 8px;
-}
-
-body.marbles .board {
-  --gutter: 0px;
-  --gutter-top: 0px;
-  --cell: clamp(22px, calc((min(100vw, 86vh) - 230px) / var(--n, 4)), 120px);
+/* ---- MAIN LAYOUT ---- */
+.ck-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  padding: 4px 12px max(8px, env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(var(--n), var(--cell));
-  grid-template-rows: repeat(var(--n), var(--cell));
-  justify-content: center;
-  align-content: center;
+  grid-template-columns: minmax(0, 1fr) minmax(275px, 330px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  overflow: hidden;
 }
 
-@supports (width: 1cqi) {
-  body.marbles .board {
-    --cell: clamp(
-      22px,
-      min(
-        calc((100cqi - 12px) / var(--n, 4)),
-        calc((100cqb - 8px) / var(--n, 4))
-      ),
-      136px
-    );
-  }
-}
-
-body.marbles .board .cell {
-  width: var(--cell);
-  height: var(--cell);
+/* 3D Board Canvas Stage */
+.ck-stage-wrap {
+  position: relative;
   min-width: 0;
   min-height: 0;
-  padding: 0;
-  border-radius: 0;
-  border: 1px solid #b7c8e6;
-  background: #fff;
-  box-shadow: none;
+  border-radius: 26px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 250, 238, 0.55) 0%, rgba(195, 148, 98, 0.24) 72%, rgba(125, 77, 39, 0.22) 100%);
+  border: 3px solid rgba(91, 53, 24, 0.26);
+  box-shadow: inset 0 2px 14px rgba(255, 255, 255, 0.5), 0 10px 26px rgba(68, 36, 12, 0.16);
+}
+
+.ck-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+}
+
+.ck-stage-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ck-stage-badges > :first-child {
+  margin-right: auto;
+}
+
+.ck-badge {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid rgba(91, 53, 24, 0.28);
+  color: var(--wood-dark);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgba(54, 31, 14, 0.14);
+}
+
+.ck-badge-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ffe783 0%, #f5c233 100%);
+  border-color: var(--wood-mid);
+  color: var(--wood-dark);
+}
+
+.ck-fallback {
+  position: absolute;
+  inset: 16px;
   display: grid;
   place-items: center;
+  text-align: center;
+  padding: 20px;
+  background: rgba(255, 250, 240, 0.96);
+  border-radius: 18px;
+  border: 3px solid var(--wood-mid);
+  font-size: 18px;
+  font-weight: 800;
+}
+.ck-fallback[hidden] {
+  display: none;
 }
 
-body.marbles .board .cell.shade {
-  background: #e4eeff;
+/* ---- CARVED WOODEN MARBLE TRAY ---- */
+.ck-tray {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  border-radius: 26px;
+  background:
+    linear-gradient(168deg, rgba(255, 250, 240, 0.92) 0%, rgba(245, 228, 198, 0.92) 100%);
+  border: 3px solid rgba(102, 59, 25, 0.42);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    0 8px 22px rgba(68, 36, 12, 0.18);
 }
 
-body.marbles .board .cell.given {
-  background: #d5e8ff;
+.ck-status {
+  margin: 0;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px solid rgba(125, 77, 39, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
-body.marbles .board .cell.given.shade {
-  background: #c5ddf8;
+.ck-status.warn {
+  background: #ffe0ea;
+  border-color: #d94c79;
+  color: #8f163f;
 }
 
-body.marbles .board .cell.edge-l { border-left: 4px solid var(--line); }
-body.marbles .board .cell.edge-r { border-right: 4px solid var(--line); }
-body.marbles .board .cell.edge-t { border-top: 4px solid var(--line); }
-body.marbles .board .cell.edge-b { border-bottom: 4px solid var(--line); }
-body.marbles .board .cell.thick-r { border-right: 4px solid var(--line); }
-body.marbles .board .cell.thick-b { border-bottom: 4px solid var(--line); }
-
-body.marbles .board .cell.selected {
-  background: #fff3b0;
-  box-shadow: inset 0 0 0 3px #e2a400;
-  z-index: 1;
+.ck-status.win {
+  background: #e1fbe8;
+  border-color: #27a84f;
+  color: #12612b;
 }
 
-body.marbles .board .cell.bad {
-  background: #ffc6db;
-  box-shadow: inset 0 0 0 3px rgba(196, 70, 112, 0.55);
+/* Glossy Ceramic Marble Buttons */
+.ck-palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
-body.marbles .board .cell.bad.selected {
-  background: #ffc6db;
-  box-shadow: inset 0 0 0 3px #e2a400;
+.ck-palette[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-body.marbles .board .cell.bad.given,
-body.marbles .board .cell.bad.given.shade {
-  background: #ffc6db;
+.ck-ball-btn {
+  position: relative;
+  min-height: 62px;
+  padding: 6px;
+  border-radius: 18px;
+  border: 2.5px solid rgba(102, 59, 25, 0.34);
+  background:
+    radial-gradient(circle at 50% 62%, rgba(125, 77, 39, 0.24) 0%, rgba(196, 146, 94, 0.14) 55%, rgba(255, 252, 245, 0.9) 100%);
+  box-shadow: inset 0 2px 5px rgba(84, 46, 16, 0.18), 0 3px 0 rgba(84, 46, 16, 0.32);
+  display: grid;
+  place-items: center;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
 }
 
+.ck-ball-btn:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 5px rgba(84, 46, 16, 0.22), 0 1px 0 rgba(84, 46, 16, 0.32);
+}
+
+.ck-ball-btn.picked {
+  border-color: #d99700;
+  background: radial-gradient(circle at 50% 55%, #fff6c8 0%, #ffe694 100%);
+  box-shadow: 0 0 0 3px rgba(246, 196, 56, 0.45), 0 3px 0 rgba(120, 76, 0, 0.45);
+}
+
+.ck-ball-btn.done {
+  opacity: 0.52;
+}
+
+.ck-ball-count {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(75, 43, 19, 0.78);
+  color: #fffaf0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.ck-ball-btn.done .ck-ball-count {
+  background: #239646;
+}
+
+/* Tactile glossy CSS marbles for tray & instructions matching 3D palette */
 .ball {
   --hi: #fff;
   --mid: #9aa;
   --deep: #456;
   --mark: none;
   position: relative;
-  display: block;
-  width: 74%;
-  height: 74%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, var(--hi) 0%, var(--mid) 46%, var(--deep) 100%);
+  background: radial-gradient(circle at 46% 36%, var(--hi) 0%, var(--mid) 45%, var(--deep) 100%);
   box-shadow:
-    inset 0 -14% 16% rgba(0, 0, 0, 0.28),
-    inset 0 8% 10% rgba(255, 255, 255, 0.28),
-    0 1px 2px rgba(22, 53, 107, 0.28);
+    inset 0 -6px 9px rgba(0, 0, 0, 0.32),
+    inset 0 4px 6px rgba(255, 255, 255, 0.36),
+    0 4px 7px rgba(54, 31, 14, 0.34);
   overflow: hidden;
 }
 
@@ -259,309 +398,434 @@ body.marbles .board .cell.bad.given.shade {
   left: 16%;
   top: 8%;
   width: 48%;
-  height: 32%;
+  height: 30%;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0) 72%);
-  transform: rotate(-24deg);
+  background: radial-gradient(circle at 42% 40%, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0) 74%);
+  transform: rotate(-22deg);
+  pointer-events: none;
 }
 
-.b1 { --hi: #ffc2c8; --mid: #ff3d52; --deep: #b10e28; }
+.ball-num {
+  position: relative;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c1e2e;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 22px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.b1 { --hi: #ffb8c0; --mid: #e6243b; --deep: #87091b; }
 .b2 {
-  --hi: #ffe3ad;
-  --mid: #ff8c12;
-  --deep: #c84d00;
-  --mark: linear-gradient(180deg, transparent 38%, rgba(255, 255, 255, 0.78) 43% 57%, transparent 62%);
+  --hi: #ffe0aa; --mid: #ff7d0e; --deep: #a84100;
+  --mark: linear-gradient(180deg, transparent 38%, rgba(255, 255, 255, 0.82) 43% 57%, transparent 62%);
 }
 .b3 {
-  --hi: #fff7bc;
-  --mid: #ffd426;
-  --deep: #d9a400;
+  --hi: #fff6b8; --mid: #f5c714; --deep: #ab7f00;
   --mark:
-    radial-gradient(circle at 32% 64%, rgba(255, 255, 255, 0.95) 0 8%, transparent 9%),
-    radial-gradient(circle at 50% 72%, rgba(255, 255, 255, 0.95) 0 8%, transparent 9%),
-    radial-gradient(circle at 68% 64%, rgba(255, 255, 255, 0.95) 0 8%, transparent 9%);
+    radial-gradient(circle at 30% 62%, rgba(255, 255, 255, 0.94) 0 8%, transparent 9%),
+    radial-gradient(circle at 50% 72%, rgba(255, 255, 255, 0.94) 0 8%, transparent 9%),
+    radial-gradient(circle at 70% 62%, rgba(255, 255, 255, 0.94) 0 8%, transparent 9%);
 }
 .b4 {
-  --hi: #dcffb8;
-  --mid: #54c83a;
-  --deep: #18781f;
-  --mark: radial-gradient(circle at 50% 50%, transparent 0 26%, rgba(255, 255, 255, 0.82) 30% 44%, transparent 48%);
+  --hi: #c8ffb8; --mid: #28b845; --deep: #0f6920;
+  --mark: radial-gradient(circle at 50% 50%, transparent 0 25%, rgba(255, 255, 255, 0.84) 29% 43%, transparent 47%);
 }
 .b5 {
-  --hi: #d4f1ff;
-  --mid: #2f9dff;
-  --deep: #0f5ccc;
-  --mark: radial-gradient(circle at 72% 68%, transparent 0 18%, rgba(255, 255, 255, 0.78) 22% 38%, transparent 42%);
+  --hi: #c4ecff; --mid: #1f93f7; --deep: #0a4fa3;
+  --mark: radial-gradient(circle at 72% 68%, transparent 0 18%, rgba(255, 255, 255, 0.8) 22% 38%, transparent 42%);
 }
 .b6 {
-  --hi: #d5def8;
-  --mid: #314594;
-  --deep: #17225f;
-  --mark: repeating-linear-gradient(128deg, transparent 0 16%, rgba(255, 255, 255, 0.62) 16% 28%, transparent 28% 48%);
+  --hi: #c5d2fa; --mid: #2a3e99; --deep: #111b52;
+  --mark: repeating-linear-gradient(128deg, transparent 0 16%, rgba(255, 255, 255, 0.65) 16% 28%, transparent 28% 48%);
 }
 .b7 {
-  --hi: #f3d2ff;
-  --mid: #b14ae6;
-  --deep: #691894;
-  --mark: radial-gradient(circle at 50% 56%, rgba(255, 255, 255, 0.95) 0 12%, transparent 14%);
+  --hi: #f0c9ff; --mid: #9c3ce0; --deep: #531380;
+  --mark: radial-gradient(circle at 50% 56%, rgba(255, 255, 255, 0.95) 0 13%, transparent 15%);
 }
 .b8 {
-  --hi: #ffd6ee;
-  --mid: #ff6aaf;
-  --deep: #c42d78;
+  --hi: #ffd1ea; --mid: #f55da8; --deep: #a11c5f;
   --mark:
-    radial-gradient(circle at 34% 60%, rgba(255, 255, 255, 0.92) 0 9%, transparent 10%),
-    radial-gradient(circle at 66% 60%, rgba(255, 255, 255, 0.92) 0 9%, transparent 10%);
+    radial-gradient(circle at 34% 60%, rgba(255, 255, 255, 0.94) 0 9%, transparent 10%),
+    radial-gradient(circle at 66% 60%, rgba(255, 255, 255, 0.94) 0 9%, transparent 10%);
 }
 .b9 {
-  --hi: #d2fff6;
-  --mid: #22c4b4;
-  --deep: #0b757c;
+  --hi: #c4fff6; --mid: #11baab; --deep: #086666;
   --mark:
-    linear-gradient(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.78)) center / 18% 68% no-repeat,
-    linear-gradient(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.78)) center / 68% 18% no-repeat;
+    linear-gradient(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.82)) center / 18% 66% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.82)) center / 66% 18% no-repeat;
 }
 
-.side {
-  width: min(640px, 100%);
+/* Tool Row */
+.ck-tools {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ck-tool {
+  min-height: 50px;
+  padding: 5px 4px;
+  border-radius: 15px;
+  border: 2px solid rgba(102, 59, 25, 0.36);
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.status {
-  min-height: 44px;
-  margin: 0;
-  display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  color: var(--ink);
-  font-size: 18px;
-  line-height: 1.25;
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 16px;
-  padding: 6px 12px;
+  gap: 1px;
+  box-shadow: 0 3px 0 rgba(75, 43, 19, 0.32);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
 }
 
-.status.warn {
-  background: #ffd4e4;
-  color: #9d2454;
+.ck-tool:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(75, 43, 19, 0.32);
 }
 
-.controls {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.ck-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
-.palette {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(52px, 1fr));
-  gap: 8px;
+.ck-t-ico {
+  font-size: 17px;
+  line-height: 1;
 }
 
-.ball-btn {
-  min-height: 56px;
-  padding: 4px;
-  display: grid;
-  place-items: center;
+.ck-tool-notes[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ffe783 0%, #f5c233 100%);
+  border-color: #966600;
+  color: #3d2400;
 }
 
-.ball-btn .ball {
-  width: 40px;
-  height: 40px;
+.ck-tool-hint {
+  background: #e6faec;
+  border-color: #3a9659;
+  color: #16592d;
 }
 
-.ball-btn.picked {
-  box-shadow: inset 0 0 0 3px #e2a400, 0 4px 0 #1d4e96;
+.ck-tool-new {
+  background: linear-gradient(180deg, #ffecb0 0%, #f6cb52 100%);
 }
 
-.actions {
-  display: grid;
-  grid-template-columns: minmax(88px, 0.85fr) minmax(132px, 1.15fr);
-  gap: 8px;
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  padding-top: 2px;
-  background: rgba(197, 236, 255, 0.94);
-  border-radius: 18px;
-}
-
-.action {
-  min-height: 52px;
-  padding: 8px 10px;
-}
-
-.action.erase {
-  background: #e7f2ff;
-}
-
-.action.fresh {
-  background: var(--sun);
-  white-space: nowrap;
-}
-
-.overlay {
+/* ---- MODALS (Instructions & Win) ---- */
+.ck-overlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
-  background: rgba(16, 48, 102, 0.48);
+  z-index: 50;
+  background: rgba(42, 22, 8, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 14px;
 }
 
-.sheet {
-  width: min(640px, 100%);
-  max-height: min(90dvh, var(--app-h, 90dvh));
+.ck-sheet {
+  width: min(560px, 100%);
+  max-height: min(88dvh, calc(var(--app-h, 88dvh) - 28px));
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--cream);
   color: var(--ink);
-  border: 4px solid var(--line);
+  border: 4px solid var(--wood-mid);
   border-radius: 28px;
-  box-shadow: var(--shadow);
-  padding: 16px 16px 12px;
+  box-shadow: 0 14px 36px rgba(42, 22, 8, 0.36);
+  padding: 18px 18px 14px;
 }
 
-.sheet-body {
+.ck-sheet-body {
   overflow: auto;
   min-height: 0;
   -webkit-overflow-scrolling: touch;
 }
 
-.sheet h2 {
+.ck-sheet h2 {
   margin: 0 0 8px;
-  font-size: clamp(28px, 5vw, 36px);
+  font-size: clamp(24px, 4.5vw, 32px);
   text-align: center;
+  color: var(--wood-dark);
 }
 
-.sheet ol {
+.ck-sheet p {
+  margin: 6px 0;
+  font-size: 17px;
+}
+
+.ck-sheet ol {
   margin: 8px 0 12px;
   padding-left: 24px;
+  font-size: 16px;
 }
 
-.sheet li {
-  margin: 6px 0;
+.ck-sheet li {
+  margin: 5px 0;
 }
 
-.example {
+.ck-example {
   display: flex;
   justify-content: center;
-  gap: 8px;
-  background: #f4efff;
-  border-radius: 18px;
-  padding: 10px;
+  gap: 10px;
+  padding: 12px;
   margin: 8px 0 4px;
+  border-radius: 18px;
+  background: #f2dfc2;
+  border: 2px solid rgba(102, 59, 25, 0.25);
 }
 
-.example .ball {
-  width: 42px;
-  height: 42px;
-}
-
-.big-btn {
+.ck-big-btn {
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   margin-top: 8px;
-  font-size: 22px;
-  background: #6b4ad4;
-  color: #fff;
+  border-radius: 18px;
+  border: 3px solid var(--wood-dark);
+  background: linear-gradient(180deg, #8b542a 0%, #5e3415 100%);
+  color: #fffaf0;
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 #3a1d08;
   flex: 0 0 auto;
 }
 
-.big-btn.quiet {
-  background: #fff;
-  color: var(--ink);
+.ck-big-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #3a1d08;
 }
 
-.yay {
+.ck-big-btn.quiet {
+  background: #fff;
+  color: var(--wood-dark);
+  box-shadow: 0 4px 0 rgba(75, 43, 19, 0.35);
+}
+
+.ck-yay {
   text-align: center;
 }
 
-.party-balls {
+.ck-party-balls {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin: 4px 0 8px;
+  margin: 4px 0 10px;
 }
 
-.party-balls .ball {
+.ck-party-balls .ball {
   width: 36px;
   height: 36px;
-  animation: marble-bob 0.9s ease-in-out infinite;
+  animation: ck-bob 0.9s ease-in-out infinite;
+}
+.ck-party-balls .ball:nth-child(2n) { animation-delay: 0.12s; }
+.ck-party-balls .ball:nth-child(3n) { animation-delay: 0.24s; }
+
+@keyframes ck-bob {
+  50% { transform: translateY(-9px); }
 }
 
-.party-balls .ball:nth-child(2n) { animation-delay: 0.12s; }
-.party-balls .ball:nth-child(3n) { animation-delay: 0.22s; }
+/* ---- PORTRAIT & NARROW SCREENS (iPad Portrait, Fold 8 Inner & 360px Cover) ---- */
+@media (max-width: 820px), (orientation: portrait) {
+  .ck-main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 4px 8px max(8px, env(safe-area-inset-bottom));
+  }
 
-@keyframes marble-bob {
-  50% { transform: translateY(-10px); }
+  .ck-tray {
+    padding: 8px 10px;
+    gap: 7px;
+    border-radius: 22px;
+  }
+
+  .ck-status {
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 14px;
+  }
+
+  .ck-palette {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .ck-palette[data-count="6"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .ck-palette[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ck-ball-btn {
+    min-height: 50px;
+    padding: 4px 2px;
+    border-radius: 14px;
+  }
+
+  .ck-ball-btn .ball {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ck-tool {
+    min-height: 46px;
+    font-size: 12px;
+  }
 }
 
-@media (max-width: 520px) {
-  .game-name {
-    order: 3;
-    flex: 1 1 100%;
+/* Extra-tight Fold 8 Cover Screen (~360px wide) */
+@media (max-width: 480px) {
+  .ck-topbar {
+    padding: 4px 8px 2px;
+    gap: 5px;
+    flex-wrap: wrap;
   }
 
-  .legend {
-    font-size: 16px;
-    max-height: 2.6em;
-    overflow: hidden;
+  .ck-brand {
+    gap: 5px;
   }
 
-  .level-line h2 {
-    font-size: 26px;
+  .ck-brand-dot {
+    width: 16px;
+    height: 16px;
   }
 
-  .size-btn {
-    min-width: 64px;
-    font-size: 16px;
+  .ck-title {
+    font-size: 18px;
   }
 
-  .action {
-    font-size: 16px;
+  .ck-pill {
+    min-height: 32px;
+    padding: 2px 9px;
+    font-size: 13px;
   }
 
-  .status {
-    font-size: 16px;
-  }
-}
-
-/* Shared fit.css puts the board on grid-row -1, which starts an extra
-   row under the flexible one. Keep the board and the buttons in the
-   flexible row so a short landscape screen still shows both. */
-@media (orientation: landscape) and (max-height: 1100px) {
-  body.marbles .play-layout > .board-card,
-  body.marbles .play-layout > .side {
-    grid-row: -2 / -1;
-    height: auto;
-    max-height: 100%;
-    align-self: stretch;
+  .ck-icon-btn {
+    min-width: 32px;
+    padding: 2px 6px;
+    font-size: 15px;
   }
 
-  body.marbles .play-layout > .side {
-    overflow: auto;
+  .ck-top-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ck-sizes {
+    flex: 1 1 auto;
+    justify-content: space-around;
+  }
+
+  .ck-size-btn {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 13px;
+  }
+
+  .ck-stage-wrap {
+    border-radius: 18px;
+  }
+
+  .ck-stage-badges {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+  }
+
+  .ck-badge {
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+
+  .ck-tray {
+    padding: 7px 8px;
+    gap: 6px;
+    border-radius: 18px;
+  }
+
+  .ck-status {
+    min-height: 30px;
+    padding: 3px 8px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+
+  /* On 360px wide, 9 marbles fit super comfortably in 5 + 4 (or 9 compact, 5-col grid gives 54px touch targets!) */
+  .ck-palette {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .ck-palette[data-count="6"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .ck-palette[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ck-ball-btn {
+    min-height: 44px;
+    padding: 3px;
+    border-radius: 12px;
+  }
+
+  .ck-ball-btn .ball {
+    width: 30px;
+    height: 30px;
+  }
+
+  .ck-ball-count {
+    top: 2px;
+    right: 3px;
+    min-width: 15px;
+    height: 15px;
+    font-size: 10px;
+    line-height: 15px;
+  }
+
+  .ball-num {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+
+  .ck-tools {
+    gap: 4px;
+  }
+
+  .ck-tool {
+    min-height: 42px;
+    padding: 3px 2px;
+    font-size: 11px;
+    border-radius: 12px;
+  }
+
+  .ck-t-ico {
+    font-size: 15px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .party-balls .ball {
+  .ck-party-balls .ball {
     animation: none;
   }
-
-  .home-link:active,
-  .how-btn:active,
-  .action:active,
-  .size-btn:active,
-  .ball-btn:active,
-  .big-btn:active {
+  .ck-pill:active,
+  .ck-ball-btn:active,
+  .ck-tool:active,
+  .ck-big-btn:active {
     transform: none;
   }
 }
