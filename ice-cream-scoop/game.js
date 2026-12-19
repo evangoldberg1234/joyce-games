@@ -1,6 +1,6 @@
-// Ice Cream Scoop: water-animal Sudoku with crossword clues,
-// then a cosmetic ice cream maker. Profiles and the scoop board
-// stay on this iPad.
+// Ice Cream Scoop: seaside crossword-Sudoku waves paired with a
+// Three.js 3D seaside ice cream parlor composer. Profiles and the
+// scoop board stay on this device.
 (function () {
   var STORE_KEY = "joyce-ice-cream-scoop";
   var HOWTO_KEY = "joyce-scoop-howto";
@@ -23,9 +23,22 @@
   ];
 
   var CONES = [
-    { id: "waffle", name: "Waffle" },
-    { id: "cup", name: "Cup" },
-    { id: "boat", name: "Boat" }
+    { id: "waffle", name: "Waffle", emoji: "🧇" },
+    { id: "cup", name: "Cup", emoji: "🍨" },
+    { id: "boat", name: "Boat", emoji: "⛵" }
+  ];
+
+  var DRIZZLES = [
+    { id: "none", name: "None", color: "#e6eef6" },
+    { id: "chocolate", name: "Choco", color: "#4a2311" },
+    { id: "caramel", name: "Caramel", color: "#d98424" },
+    { id: "berry", name: "Berry", color: "#d92865" }
+  ];
+
+  var WAFERS = [
+    { id: "none", name: "None" },
+    { id: "wafer", name: "🍪 Wafer roll" },
+    { id: "heart", name: "🧡 Waffle heart" }
   ];
 
   var TOPPINGS = [
@@ -52,6 +65,53 @@
   var app = document.getElementById("app");
   var howtoBtn = document.getElementById("howto-btn");
   var scorePill = document.getElementById("score-pill");
+  var sfxBtn = document.getElementById("sfx-btn");
+
+  /* Gentle tactile WebAudio pops/chimes. Never autoplays; created lazily on click. */
+  var sfxMuted = false;
+  var audioCtx = null;
+
+  function playPop(kind) {
+    if (sfxMuted) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var now = audioCtx.currentTime;
+      var notes = kind === "win"
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : kind === "scoop"
+          ? [440, 659.25]
+          : kind === "warn"
+            ? [240, 195]
+            : [587.33];
+      notes.forEach(function (freq, idx) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = kind === "warn" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.055);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.06, now + idx * 0.055 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.055 + 0.18);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.055);
+        osc.stop(now + idx * 0.055 + 0.2);
+      });
+    } catch (err) {
+      /* Audio is optional. */
+    }
+  }
+
+  if (sfxBtn) {
+    sfxBtn.addEventListener("click", function () {
+      sfxMuted = !sfxMuted;
+      sfxBtn.textContent = sfxMuted ? "🔇" : "🔊";
+      sfxBtn.setAttribute("aria-pressed", sfxMuted ? "true" : "false");
+      if (!sfxMuted) playPop("tap");
+    });
+  }
 
   var store = loadStore();
   var screen = active() ? "harbor" : "profiles";
@@ -61,6 +121,8 @@
   var formAvatar = "🍦";
   var formNote = "";
   var makerNote = "";
+  var parlorView = "full";
+  var pendingParlorOpts = null;
 
   var levelIndex = 0;
   var cells = [];
@@ -121,7 +183,13 @@
   }
 
   function freshDraft() {
-    return { cone: "waffle", scoops: ["strawberry"], toppings: ["cherry"] };
+    return {
+      cone: "waffle",
+      scoops: ["strawberry", "vanilla"],
+      toppings: ["whip", "sprinkles", "cherry"],
+      drizzle: "chocolate",
+      wafer: "wafer"
+    };
   }
 
   function normalizeProfile(profile) {
@@ -139,6 +207,8 @@
     }
     profile.draft.scoops = Array.isArray(profile.draft.scoops) ? profile.draft.scoops.slice(0, MAX_SCOOPS) : [];
     profile.draft.toppings = Array.isArray(profile.draft.toppings) ? profile.draft.toppings.slice(0, MAX_TOPS) : [];
+    if (typeof profile.draft.drizzle !== "string") profile.draft.drizzle = "chocolate";
+    if (typeof profile.draft.wafer !== "string") profile.draft.wafer = "wafer";
     return profile;
   }
 
@@ -378,6 +448,7 @@
     clearFlash();
     hintFlash = { index: index, symbol: symbol };
     message = setNote("ice.watch", "Watch the highlighted cell.");
+    playPop("scoop");
     render();
     hintTimer = window.setTimeout(function () {
       if (!hintFlash || hintFlash.index !== index) return;
@@ -475,10 +546,19 @@
     cells[selected] = symbol;
     var result = conflicts(current, cells);
     var hasBad = Object.keys(result.bad).length > 0;
-    if (hasBad && result.orderBroken) message = setNote("ice.order", "Read the letters in order. They spell " + current.word + ".", { word: current.word });
-    else if (hasBad) message = setNote("ice.clash", "Those two cells match. Choose a different symbol.");
-    else if (symbol === current.solution[selected]) message = setNote("ice.nice", "That placement holds.");
-    else message = setNote("ice.keep", "Continue.");
+    if (hasBad && result.orderBroken) {
+      playPop("warn");
+      message = setNote("ice.order", "Read the letters in order. They spell " + current.word + ".", { word: current.word });
+    } else if (hasBad) {
+      playPop("warn");
+      message = setNote("ice.clash", "Those two cells match. Choose a different symbol.");
+    } else if (symbol === current.solution[selected]) {
+      playPop("scoop");
+      message = setNote("ice.nice", "That placement holds.");
+    } else {
+      playPop("tap");
+      message = setNote("ice.keep", "Continue.");
+    }
     afterMove(current);
   }
 
@@ -496,6 +576,7 @@
       return;
     }
     cells[selected] = "";
+    playPop("tap");
     message = setNote("ice.empty", "That cell is clear.");
     afterMove(current);
   }
@@ -505,6 +586,7 @@
       justSolved = true;
       message = setNote("ice.blank", "");
       lastAward = grant(current);
+      playPop("win");
       burst();
     } else {
       saveProgress(current);
@@ -565,9 +647,24 @@
     scorePill.setAttribute("aria-label", profile.name + " has " + profile.points + " scoops");
   }
 
+  function syncParlor3D(hostEl, draft) {
+    var parlor = window.IceCreamParlor3D;
+    if (!parlor) return;
+    if (!hostEl || !draft) {
+      parlor.pause();
+      return;
+    }
+    parlor.mount(hostEl);
+    var opts = pendingParlorOpts || {};
+    pendingParlorOpts = null;
+    parlor.updateTreat(draft, opts);
+    if (opts.view) parlor.setView(opts.view);
+  }
+
   function renderProfiles() {
+    if (window.IceCreamParlor3D) window.IceCreamParlor3D.pause();
     var intro = el("p", "screen-intro", "Who is playing?");
-    var sub = el("p", "subline", "Pick a swimmer. This iPad can keep " + MAX_PROFILES + ".");
+    var sub = el("p", "subline", "Pick a swimmer. This device can keep " + MAX_PROFILES + ".");
     app.appendChild(intro);
     app.appendChild(sub);
 
@@ -584,9 +681,11 @@
         if (profile.id === store.activeId) meta = "Playing · " + meta;
         main.appendChild(el("span", "profile-meta", meta));
         main.addEventListener("click", function () {
+          playPop("tap");
           store.activeId = profile.id;
           saveStore();
           screen = "harbor";
+          pendingParlorOpts = { fitCamera: true };
           render();
         });
         var remove = makeButton("Remove", "remove-btn", function () {
@@ -615,6 +714,7 @@
         button.setAttribute("aria-label", "Avatar " + avatar);
         button.setAttribute("aria-pressed", formAvatar === avatar ? "true" : "false");
         button.addEventListener("click", function () {
+          playPop("tap");
           formAvatar = avatar;
           render();
         });
@@ -634,11 +734,11 @@
       input.addEventListener("keydown", function (event) {
         if (event.key === "Enter") createProfile();
       });
-      var note = el("p", "form-note", formNote);
+      var fNote = el("p", "form-note", formNote);
       var go = makeButton("Let's splash!", "big-btn sun", createProfile);
       panel.appendChild(avatars);
       panel.appendChild(input);
-      panel.appendChild(note);
+      panel.appendChild(fNote);
       panel.appendChild(go);
     }
     app.appendChild(panel);
@@ -647,6 +747,7 @@
       var backWrap = el("div", "stack-top");
       backWrap.appendChild(makeButton("Back", "big-btn ghost", function () {
         screen = "harbor";
+        pendingParlorOpts = { fitCamera: true };
         render();
       }));
       app.appendChild(backWrap);
@@ -682,10 +783,12 @@
     store.profiles.push(profile);
     store.activeId = profile.id;
     saveStore();
+    playPop("scoop");
     formName = "";
     formNote = "";
     formAvatar = "🍦";
     screen = "harbor";
+    pendingParlorOpts = { fitCamera: true };
     render();
   }
 
@@ -701,7 +804,7 @@
     var overlay = el("div", "overlay");
     var sheet = el("div", "sheet");
     sheet.appendChild(el("h2", null, "Remove " + profile.name + "?"));
-    sheet.appendChild(el("p", null, "Their scoops and ice creams on this iPad go away."));
+    sheet.appendChild(el("p", null, "Their scoops and ice creams on this device go away."));
     sheet.appendChild(makeButton("Keep " + profile.name, "big-btn sun", function () {
       pendingRemove = null;
       render();
@@ -722,43 +825,65 @@
 
   function renderHarbor() {
     var profile = active();
+    var wrap = el("div", "harbor-grid");
+
     var card = el("div", "hello-card");
-    card.appendChild(el("div", "hello-avatar", profile.avatar));
-    card.appendChild(el("h2", null, tone("ice.hi", "Welcome back, " + profile.name + ".", { name: profile.name })));
-    card.appendChild(el("p", null, profile.points + " scoops · " + waveWord(wavesCleared(profile)) + " cleared"));
+    var awning = el("div", "awning-bar");
+    card.appendChild(awning);
+    var preview3d = el("div", "harbor-3d");
+    preview3d.id = "harbor-3d";
+    card.appendChild(preview3d);
+    var info = el("div", "hello-info");
+    info.appendChild(el("span", "hello-avatar", profile.avatar));
+    info.appendChild(el("h2", null, tone("ice.hi", "Welcome back, " + profile.name + ".", { name: profile.name })));
+    info.appendChild(el("p", null, profile.points + " scoops · " + waveWord(wavesCleared(profile)) + " cleared"));
+    card.appendChild(info);
+    wrap.appendChild(card);
+
     var menu = el("div", "menu");
-    menu.appendChild(makeButton("Play waves", "menu-btn play", function () {
+    menu.appendChild(makeButton("🌊 Play waves", "menu-btn play", function () {
+      playPop("tap");
       screen = "levels";
       render();
     }));
-    menu.appendChild(makeButton("Make ice cream", "menu-btn maker", function () {
+    menu.appendChild(makeButton("🍦 Make 3D ice cream", "menu-btn maker", function () {
+      playPop("scoop");
       makerNote = "";
+      parlorView = "full";
+      pendingParlorOpts = { fitCamera: true };
       screen = "maker";
       render();
     }));
-    menu.appendChild(makeButton("Scoop board", "menu-btn board", function () {
+    menu.appendChild(makeButton("🏆 Scoop board", "menu-btn board", function () {
+      playPop("tap");
       screen = "board";
       render();
     }));
-    menu.appendChild(makeButton("Switch swimmer", "menu-btn", function () {
+    menu.appendChild(makeButton("🐬 Switch swimmer", "menu-btn", function () {
+      playPop("tap");
       screen = "profiles";
       render();
     }));
-    app.appendChild(card);
-    app.appendChild(menu);
-    app.appendChild(el("p", "parade-note", "🌊 🐬 🍦 🦀 🐠"));
+    wrap.appendChild(menu);
+
+    app.appendChild(wrap);
+    syncParlor3D(preview3d, profile.draft);
   }
 
   function renderLevels() {
-    var profile = active();
-    app.appendChild(el("p", "screen-intro", "Pick a wave"));
-    app.appendChild(el("p", "subline", waveWord(wavesCleared(profile)) + " cleared · " + profile.points + " scoops"));
+    if (window.IceCreamParlor3D) window.IceCreamParlor3D.pause();
+    app.appendChild(el("p", "screen-intro", "Pick a seaside wave"));
+    app.appendChild(el("p", "subline", waveWord(wavesCleared(active())) + " cleared · " + active().points + " scoops"));
     var grid = el("div", "levels");
+    var profile = active();
     PUZZLES.forEach(function (item, index) {
       var button = document.createElement("button");
       button.type = "button";
       button.className = "level-card";
-      button.addEventListener("click", function () { launchLevel(index); });
+      button.addEventListener("click", function () {
+        playPop("tap");
+        launchLevel(index);
+      });
       button.appendChild(el("span", "level-emoji", item.emoji));
       button.appendChild(el("span", "level-title", item.title));
       button.appendChild(el("span", "level-wave", "Wave " + (index + 1)));
@@ -774,29 +899,29 @@
       grid.appendChild(button);
     });
     app.appendChild(grid);
-    var backWrap = el("div", "stack-top");
-    backWrap.appendChild(makeButton("Back", "big-btn ghost", function () {
+    var dock = el("div", "dock");
+    dock.appendChild(makeButton("← Back to Harbor", "big-btn ghost", function () {
       screen = "harbor";
+      pendingParlorOpts = { fitCamera: true };
       render();
     }));
-    app.appendChild(backWrap);
+    document.body.appendChild(dock);
   }
 
   function renderPlay() {
+    if (window.IceCreamParlor3D) window.IceCreamParlor3D.pause();
     var current = puzzle();
     var result = conflicts(current, cells);
     var layout = el("div", "play-layout");
 
-    var line = el("div", "level-line");
-    line.appendChild(el("span", "big-emoji", current.emoji));
-    var heading = document.createElement("h2");
-    heading.textContent = current.title;
-    line.appendChild(heading);
-    line.appendChild(el("span", pillClass(current.difficulty), current.difficulty));
+    /* Compact seaside clue header */
+    var clueBar = el("div", "clue-card");
+    var clueTop = el("div", "clue-top");
+    clueTop.appendChild(el("span", "clue-word", current.emoji + " " + current.word));
+    clueTop.appendChild(el("span", pillClass(current.difficulty), current.difficulty));
+    clueTop.appendChild(el("span", "clue-say", current.say));
+    clueBar.appendChild(clueTop);
 
-    var clueCard = el("div", "clue-card");
-    clueCard.appendChild(el("p", "clue-word", current.emoji + " " + current.word));
-    clueCard.appendChild(el("p", "clue-say", current.say));
     var strips = el("div", "strips");
     current.clues.forEach(function (clue) {
       var strip = el("div", "strip");
@@ -811,14 +936,9 @@
       strip.appendChild(boxes);
       strips.appendChild(strip);
     });
-    clueCard.appendChild(strips);
+    clueBar.appendChild(strips);
 
-    var legend = el("p", "legend", "Use each one time in every row, column, and bold box. Mint boxes spell the word.");
-    var chips = el("div", "chips");
-    current.symbols.forEach(function (symbol) {
-      chips.appendChild(el("span", "chip" + (current.word.indexOf(symbol) === -1 ? " num" : ""), symbol));
-    });
-
+    /* Sudoku Grid Card */
     var card = el("div", "board-card");
     var board = el("div", "board");
     board.style.setProperty("--n", String(current.size));
@@ -885,6 +1005,7 @@
           button.addEventListener("click", function () {
             if (justSolved) return;
             selected = cellIndex;
+            playPop("tap");
             message = isGiven(current, cellIndex)
               ? setNote("ice.starter", "That cell is given. Choose an empty one.")
               : setNote("ice.now", "Now choose a letter or a digit.");
@@ -909,10 +1030,10 @@
       });
       keypad.appendChild(key);
     });
-    keypad.appendChild(makeButton("Erase", "key erase", erase));
+    keypad.appendChild(makeButton("⌫ Erase", "key erase", erase));
 
     var actions = el("div", "actions");
-    actions.appendChild(makeButton("Hint", "action hint", function () {
+    actions.appendChild(makeButton("💡 Hint", "action hint", function () {
       var now = puzzle();
       if (justSolved || isSolved(now, cells)) return;
       var index = hintIndex(now);
@@ -923,7 +1044,7 @@
       }
       showFlash(index, now.solution[index]);
     }));
-    actions.appendChild(makeButton("Start over", "action reset", function () {
+    actions.appendChild(makeButton("↺ Start over", "action reset", function () {
       var now = puzzle();
       if (justSolved || isSolved(now, cells)) {
         resetLevel();
@@ -931,12 +1052,13 @@
       }
       afterLevel(false, function () { resetLevel(); });
     }));
-    actions.appendChild(makeButton("Waves", "action back", function () {
+    actions.appendChild(makeButton("🌊 Waves", "action back", function () {
       screen = "levels";
       justSolved = false;
       clearFlash();
       render();
     }));
+
     controls.appendChild(keypad);
     controls.appendChild(actions);
 
@@ -944,10 +1066,7 @@
     side.appendChild(status);
     side.appendChild(controls);
 
-    layout.appendChild(line);
-    layout.appendChild(clueCard);
-    layout.appendChild(legend);
-    layout.appendChild(chips);
+    layout.appendChild(clueBar);
     layout.appendChild(card);
     layout.appendChild(side);
     app.appendChild(layout);
@@ -983,11 +1102,13 @@
         }
       });
     }));
-    sheet.appendChild(makeButton("Make ice cream", "big-btn pink", function () {
+    sheet.appendChild(makeButton("🍦 Make 3D ice cream", "big-btn pink", function () {
       var unlocked = award.unlocked || [];
       afterLevel(true, function () {
         makerNote = unlocked.length ? "New topping unlocked: " + unlocked.map(function (topping) { return topping.name; }).join(" and ") + "!" : "";
         screen = "maker";
+        parlorView = "full";
+        pendingParlorOpts = { fitCamera: true };
         justSolved = false;
         render();
       });
@@ -999,7 +1120,8 @@
     app.appendChild(overlay);
   }
 
-  function drawTreat(host, creation, compact) {
+  /* Compact 2D thumbnail for the saved gallery cards */
+  function drawTreat(host, creation) {
     var treat = el("div", "treat");
     var tops = el("div", "treat-tops");
     (creation.toppings || []).forEach(function (id) {
@@ -1018,42 +1140,97 @@
     }
     treat.appendChild(el("div", "base " + (creation.cone || "waffle")));
     host.appendChild(treat);
-    if (!compact && !scoops.length) host.appendChild(el("p", "empty-cone", "Add a scoop!"));
   }
 
   function renderMaker() {
     var profile = active();
     var draft = profile.draft;
-    app.appendChild(el("p", "screen-intro", "Make an ice cream"));
-    var layout = el("div", "maker-layout");
-    var stage = el("div", "stage-card");
-    drawTreat(stage, draft, false);
+    var layout = el("section", "maker-layout");
+
+    /* Interactive 3D Seaside Boardwalk Ice Cream Parlor Stage */
+    var stage = el("div", "parlor-stage");
+    var awning = el("div", "awning-bar");
+    stage.appendChild(awning);
+
+    var parlorHost = el("div", "parlor-viewport");
+    parlorHost.id = "parlor-viewport";
+    stage.appendChild(parlorHost);
+
+    var scoopBadge = el("span", "parlor-badge",
+      draft.scoops.length
+        ? draft.scoops.length + " scoop" + (draft.scoops.length === 1 ? "" : "s") + " · " + coneName(draft.cone)
+        : "Empty " + coneName(draft.cone).toLowerCase() + " — add a scoop!"
+    );
+    stage.appendChild(scoopBadge);
+
+    var camRow = el("div", "parlor-cams");
+    var fullBtn = makeButton("🍦 Full", "cam-pill" + (parlorView === "full" ? " is-on" : ""), function () {
+      parlorView = "full";
+      playPop("tap");
+      if (window.IceCreamParlor3D) window.IceCreamParlor3D.setView("full");
+      fullBtn.classList.add("is-on");
+      closeBtn.classList.remove("is-on");
+    });
+    var closeBtn = makeButton("🍒 Toppings", "cam-pill" + (parlorView === "closeup" ? " is-on" : ""), function () {
+      parlorView = "closeup";
+      playPop("tap");
+      if (window.IceCreamParlor3D) window.IceCreamParlor3D.setView("closeup");
+      closeBtn.classList.add("is-on");
+      fullBtn.classList.remove("is-on");
+    });
+    var spinBtn = makeButton("✨ Spin!", "cam-pill spin-pill", function () {
+      playPop("scoop");
+      if (window.IceCreamParlor3D) window.IceCreamParlor3D.spinFlourish();
+    });
+    camRow.appendChild(fullBtn);
+    camRow.appendChild(closeBtn);
+    camRow.appendChild(spinBtn);
+    stage.appendChild(camRow);
     layout.appendChild(stage);
 
-    var controls = el("div", "panel");
+    /* Right / Lower Scrollable Composer Panel */
+    var composer = el("div", "maker-controls");
+
     if (makerNote) {
-      var note = el("p", "status good", makerNote);
-      note.setAttribute("aria-live", "polite");
-      controls.appendChild(note);
+      var noteEl = el("p", "status good maker-status", makerNote);
+      noteEl.setAttribute("aria-live", "polite");
+      composer.appendChild(noteEl);
     }
 
-    controls.appendChild(el("h2", "block-title", "Cone"));
+    /* Base Cone / Cup / Boat */
+    var coneSection = el("div", "maker-card");
+    coneSection.appendChild(el("h2", "block-title", "1. Base"));
     var cones = el("div", "choices cones");
     CONES.forEach(function (cone) {
-      var button = makeButton(cone.name, "choice" + (draft.cone === cone.id ? " is-on" : ""), function () {
+      var button = makeButton(cone.emoji + " " + cone.name, "choice" + (draft.cone === cone.id ? " is-on" : ""), function () {
         draft.cone = cone.id;
+        playPop("scoop");
+        pendingParlorOpts = { pop: true, fitCamera: true };
         saveStore();
         render();
       });
       button.setAttribute("aria-pressed", draft.cone === cone.id ? "true" : "false");
       cones.appendChild(button);
     });
-    controls.appendChild(cones);
+    coneSection.appendChild(cones);
+    composer.appendChild(coneSection);
 
-    var scoopTitle = el("h2", "block-title", "Scoops");
-    scoopTitle.style.marginTop = "12px";
-    controls.appendChild(scoopTitle);
-    controls.appendChild(el("p", "profile-meta", draft.scoops.length + " of " + MAX_SCOOPS + ". The first scoop sits on the bottom."));
+    /* Scoops */
+    var scoopSection = el("div", "maker-card");
+    var scoopHead = el("div", "block-head");
+    scoopHead.appendChild(el("h2", "block-title", "2. Scoops (" + draft.scoops.length + "/" + MAX_SCOOPS + ")"));
+    if (draft.scoops.length) {
+      scoopHead.appendChild(makeButton("Pop top", "mini-action", function () {
+        draft.scoops.pop();
+        playPop("tap");
+        makerNote = "Took off the top scoop.";
+        pendingParlorOpts = { pop: true, fitCamera: true };
+        saveStore();
+        render();
+      }));
+    }
+    scoopSection.appendChild(scoopHead);
+
     var flavors = el("div", "choices flavors");
     FLAVORS.forEach(function (flavor) {
       var button = document.createElement("button");
@@ -1065,30 +1242,69 @@
       button.appendChild(el("span", null, flavor.name));
       button.addEventListener("click", function () {
         if (draft.scoops.length >= MAX_SCOOPS) {
-          makerNote = "Three scoops is a tall cone!";
+          playPop("warn");
+          makerNote = "Three scoops is a tall cone! Tap Pop top to swap.";
           render();
           return;
         }
         draft.scoops.push(flavor.id);
-        makerNote = flavor.name + " scoop added.";
+        playPop("scoop");
+        makerNote = flavor.name + " scoop added!";
+        pendingParlorOpts = { pop: true, fitCamera: true };
         saveStore();
         render();
       });
       flavors.appendChild(button);
     });
-    controls.appendChild(flavors);
-    if (draft.scoops.length) {
-      controls.appendChild(makeButton("Take off top scoop", "big-btn ghost", function () {
-        draft.scoops.pop();
-        makerNote = "The top scoop is gone.";
+    scoopSection.appendChild(flavors);
+    composer.appendChild(scoopSection);
+
+    /* Drizzle & Waffle Cookie */
+    var sauceSection = el("div", "maker-card");
+    sauceSection.appendChild(el("h2", "block-title", "3. Drizzle & Cookie"));
+    var drizzleRow = el("div", "choices drizzles");
+    DRIZZLES.forEach(function (d) {
+      var on = (draft.drizzle || "none") === d.id;
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "choice" + (on ? " is-on" : "");
+      var sw = el("span", "swatch");
+      sw.style.background = d.color;
+      button.appendChild(sw);
+      button.appendChild(el("span", null, d.name));
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      button.addEventListener("click", function () {
+        draft.drizzle = d.id;
+        playPop("scoop");
+        makerNote = d.id === "none" ? "Drizzle cleared." : d.name + " drizzle poured!";
+        pendingParlorOpts = { pop: true };
         saveStore();
         render();
-      }));
-    }
+      });
+      drizzleRow.appendChild(button);
+    });
+    sauceSection.appendChild(drizzleRow);
 
-    var topTitle = el("h2", "block-title", "Toppings");
-    topTitle.style.marginTop = "12px";
-    controls.appendChild(topTitle);
+    var waferRow = el("div", "choices wafers");
+    WAFERS.forEach(function (w) {
+      var on = (draft.wafer || "none") === w.id;
+      var button = makeButton(w.name, "choice" + (on ? " is-on" : ""), function () {
+        draft.wafer = w.id;
+        playPop("scoop");
+        makerNote = w.id === "none" ? "Cookie taken off." : w.name + " tucked in!";
+        pendingParlorOpts = { pop: true };
+        saveStore();
+        render();
+      });
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      waferRow.appendChild(button);
+    });
+    sauceSection.appendChild(waferRow);
+    composer.appendChild(sauceSection);
+
+    /* Toppings */
+    var topSection = el("div", "maker-card");
+    topSection.appendChild(el("h2", "block-title", "4. Toppings (" + draft.toppings.length + "/" + MAX_TOPS + ")"));
     var tops = el("div", "choices tops");
     TOPPINGS.forEach(function (topping) {
       var open = toppingUnlocked(profile, topping);
@@ -1102,11 +1318,13 @@
       button.setAttribute("aria-pressed", on ? "true" : "false");
       button.addEventListener("click", function () {
         if (!open) {
+          playPop("warn");
           makerNote = "Solve " + waveWord(topping.need) + " to unlock " + topping.name + ".";
           render();
           return;
         }
         if (!draft.scoops.length) {
+          playPop("warn");
           makerNote = "Add a scoop first.";
           render();
           return;
@@ -1114,47 +1332,30 @@
         var at = draft.toppings.indexOf(topping.id);
         if (at !== -1) {
           draft.toppings.splice(at, 1);
+          playPop("tap");
           makerNote = topping.name + " came off.";
         } else if (draft.toppings.length >= MAX_TOPS) {
-          makerNote = "Three toppings is plenty!";
+          playPop("warn");
+          makerNote = "Three toppings is plenty! Tap one to swap.";
         } else {
           draft.toppings.push(topping.id);
-          makerNote = topping.name + " looks tasty.";
+          playPop("scoop");
+          makerNote = topping.name + " looks tasty!";
         }
+        pendingParlorOpts = { pop: true };
         saveStore();
         render();
       });
       tops.appendChild(button);
     });
-    controls.appendChild(tops);
-    controls.appendChild(makeButton("Save this ice cream", "big-btn pink", function () {
-      if (!draft.scoops.length) {
-        makerNote = "Add a scoop first.";
-        render();
-        return;
-      }
-      if (profile.creations.length >= MAX_CREATIONS) {
-        makerNote = "Your box is full. Toss one to save a new scoop.";
-        render();
-        return;
-      }
-      profile.creations.push({
-        id: "c" + Date.now().toString(36),
-        cone: draft.cone,
-        scoops: draft.scoops.slice(),
-        toppings: draft.toppings.slice()
-      });
-      makerNote = "Saved on " + profile.name + "'s profile!";
-      saveStore();
-      render();
-    }));
-    layout.appendChild(controls);
-    app.appendChild(layout);
+    topSection.appendChild(tops);
+    composer.appendChild(topSection);
 
-    var gallery = el("div", "panel");
-    gallery.appendChild(el("h2", null, profile.name + "'s ice creams"));
+    /* Saved Creations Gallery */
+    var gallery = el("div", "maker-card");
+    gallery.appendChild(el("h2", "block-title", profile.name + "'s saved treats (" + profile.creations.length + "/" + MAX_CREATIONS + ")"));
     if (!profile.creations.length) {
-      gallery.appendChild(el("p", "profile-meta", "No ice cream yet. Build one and tap save."));
+      gallery.appendChild(el("p", "profile-meta center-note", "Tap Save ice cream below to keep your favorite cone."));
     } else {
       var row = el("div", "gallery");
       profile.creations.forEach(function (creation) {
@@ -1162,15 +1363,19 @@
         var view = document.createElement("button");
         view.type = "button";
         view.className = "treat-btn";
-        drawTreat(view, creation, true);
+        drawTreat(view, creation);
         view.appendChild(el("span", "profile-meta", coneName(creation.cone)));
         view.addEventListener("click", function () {
           profile.draft = {
             cone: creation.cone,
             scoops: creation.scoops.slice(),
-            toppings: creation.toppings.slice()
+            toppings: creation.toppings.slice(),
+            drizzle: creation.drizzle || "none",
+            wafer: creation.wafer || "none"
           };
-          makerNote = "Loaded! Change it, or save a copy.";
+          playPop("scoop");
+          makerNote = "Loaded! Spin it, tweak it, or save a copy.";
+          pendingParlorOpts = { pop: true, fitCamera: true };
           saveStore();
           render();
         });
@@ -1186,14 +1391,48 @@
       });
       gallery.appendChild(row);
     }
-    app.appendChild(gallery);
+    composer.appendChild(gallery);
 
-    var backWrap = el("div", "stack-top");
-    backWrap.appendChild(makeButton("Back", "big-btn ghost", function () {
+    layout.appendChild(composer);
+    app.appendChild(layout);
+
+    syncParlor3D(parlorHost, draft);
+
+    /* Pinned Bottom Dock */
+    var dock = el("div", "dock");
+    dock.appendChild(makeButton("← Harbor", "big-btn ghost", function () {
       screen = "harbor";
+      pendingParlorOpts = { fitCamera: true };
       render();
     }));
-    app.appendChild(backWrap);
+    dock.appendChild(makeButton("💾 Save ice cream", "big-btn pink", function () {
+      if (!draft.scoops.length) {
+        playPop("warn");
+        makerNote = "Add a scoop first.";
+        render();
+        return;
+      }
+      if (profile.creations.length >= MAX_CREATIONS) {
+        playPop("warn");
+        makerNote = "Your box is full. Toss one to save a new scoop.";
+        render();
+        return;
+      }
+      profile.creations.push({
+        id: "c" + Date.now().toString(36),
+        cone: draft.cone,
+        scoops: draft.scoops.slice(),
+        toppings: draft.toppings.slice(),
+        drizzle: draft.drizzle || "none",
+        wafer: draft.wafer || "none"
+      });
+      playPop("win");
+      burst();
+      makerNote = "Saved on " + profile.name + "'s profile!";
+      saveStore();
+      render();
+    }));
+    document.body.appendChild(dock);
   }
 
   function coneName(id) {
@@ -1204,9 +1443,10 @@
   }
 
   function renderBoard() {
+    if (window.IceCreamParlor3D) window.IceCreamParlor3D.pause();
     var me = active();
     app.appendChild(el("p", "screen-intro", "Scoop board"));
-    app.appendChild(el("p", "subline", "Who has the most scoops on this iPad?"));
+    app.appendChild(el("p", "subline", "Who has the most scoops on this device?"));
     var ranked = store.profiles.slice().sort(function (a, b) {
       if (b.points !== a.points) return b.points - a.points;
       if (b.solved.length !== a.solved.length) return b.solved.length - a.solved.length;
@@ -1230,12 +1470,13 @@
     if (store.profiles.length < 2) {
       app.appendChild(el("p", "subline", "Add another swimmer if you want a race."));
     }
-    var backWrap = el("div", "stack-top");
-    backWrap.appendChild(makeButton("Back", "big-btn ghost", function () {
+    var dock = el("div", "dock");
+    dock.appendChild(makeButton("← Back to Harbor", "big-btn ghost", function () {
       screen = "harbor";
+      pendingParlorOpts = { fitCamera: true };
       render();
     }));
-    app.appendChild(backWrap);
+    document.body.appendChild(dock);
   }
 
   function renderHowto() {
@@ -1244,17 +1485,17 @@
     var who = active();
     var name = who ? who.name : "friend";
     sheet.appendChild(el("h2", null, tone("ice.howtoTitle", "Instructions")));
-    sheet.appendChild(el("p", null, tone("ice.howtoLead", name + ", this is a crossword and a Sudoku, set at the ocean.", { name: name })));
+    sheet.appendChild(el("p", null, tone("ice.howtoLead", name + ", this is a seaside crossword-Sudoku paired with a 3D ice cream parlor!", { name: name })));
     var list = document.createElement("ol");
     var steps = window.JoyceStyle && window.JoyceStyle.list ? window.JoyceStyle.list("ice.steps") : [];
     if (!steps.length) {
       steps = [
-        "Choose a swimmer. That profile keeps scoops and ice creams on this iPad.",
-        "Select an empty cell, then a letter or a digit.",
+        "Choose a swimmer. That profile keeps scoops and ice creams on this device.",
+        "Select an empty cell, then tap a letter or a digit.",
         "Each row, column, and bold box contains every letter and digit once.",
         "Mint cells are the clue. Read those letters in order. They spell the word. A digit may sit inside it.",
-        "Finish a wave to earn scoops, then compose an ice cream and save it.",
-        "The scoop board ranks everyone on this iPad."
+        "Finish a wave to earn scoops and unlock 3D toppings for the seaside ice cream parlor!",
+        "The scoop board ranks everyone on this device."
       ];
     }
     steps.forEach(function (line) {
@@ -1278,10 +1519,22 @@
       render();
     }));
     overlay.appendChild(sheet);
-    app.appendChild(overlay);
+    document.body.appendChild(overlay);
+  }
+
+  function clearDock() {
+    var old = document.querySelector("body.scoop > .dock");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function clearOverlay() {
+    var old = document.querySelector("body.scoop > .overlay");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
   }
 
   function render() {
+    clearDock();
+    clearOverlay();
     app.innerHTML = "";
     paintScore();
     if (!active() && screen !== "profiles") screen = "profiles";
@@ -1295,6 +1548,18 @@
     else if (howtoOpen && screen !== "profiles") renderHowto();
     else if (screen === "play" && justSolved) renderCelebration();
   }
+
+  window.addEventListener("scoop-parlor3d-ready", function () {
+    var profile = active();
+    if (!profile) return;
+    if (screen === "maker") {
+      var host = document.getElementById("parlor-viewport");
+      if (host) syncParlor3D(host, profile.draft);
+    } else if (screen === "harbor") {
+      var hHost = document.getElementById("harbor-3d");
+      if (hHost) syncParlor3D(hHost, profile.draft);
+    }
+  });
 
   window.addEventListener("jw-style-change", render);
   render();
