@@ -4,6 +4,7 @@
     { id: "people", mod: function () { return window.AUPeople; } },
     { id: "houses", mod: function () { return window.AUHouses; } },
     { id: "planets", mod: function () { return window.AUPlanets; } },
+    { id: "skits", mod: function () { return window.AUSkits; } },
     { id: "games", mod: function () { return window.AUGames; } }
   ];
 
@@ -101,7 +102,9 @@
   AUPeople.mount(document.getElementById("panel-people"));
   AUHouses.mount(document.getElementById("panel-houses"));
   AUPlanets.mount(document.getElementById("panel-planets"));
+  if (window.AUSkits) AUSkits.mount(document.getElementById("panel-skits"));
   AUGames.mount(document.getElementById("panel-games"));
+  if (window.AUSearch) AUSearch.mount();
   if (window.AUProfiles) AUProfiles.mount();
   if (window.AUPhone) AUPhone.mount();
   if (window.AULeader) AULeader.mount();

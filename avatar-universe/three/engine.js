@@ -233,6 +233,8 @@ class JoyceWorldEngine {
         this.showHouse(v.house, v.allAvatars, Object.assign({}, v.opts, { keepMode: true, resetCam: false }));
       } else if (v.kind === 'planets') {
         this.showPlanet(v.planet, v.allHouses, v.allAvatars, Object.assign({}, v.opts, { keepMode: true, resetCam: false }));
+      } else if (v.kind === 'skits') {
+        this.showSkitStage(v.backdrop, v.castSpecs, { resetCam: false });
       } else if (v.kind === 'gamePreview') {
         this.showGamePreview(v.gameSpec, v.avatarData, v.planetData, v.allHouses, v.allAvatars);
       }
@@ -259,6 +261,7 @@ class JoyceWorldEngine {
     if (this.mode === 'people') return narrow ? -0.35 : -0.25;
     if (this.mode === 'houses') return narrow ? -0.9 : -0.65;
     if (this.mode === 'planets') return narrow ? -1.4 : -0.95;
+    if (this.mode === 'skits') return narrow ? -0.55 : -0.45;
     return -0.8;
   }
 
@@ -270,6 +273,8 @@ class JoyceWorldEngine {
       this.cameraGoalTarget = new THREE.Vector3(0, 0.75 + off, 0);
     } else if (this.mode === 'planets') {
       this.cameraGoalTarget = new THREE.Vector3(0, 0.5 + off, 0);
+    } else if (this.mode === 'skits') {
+      this.cameraGoalTarget = new THREE.Vector3(0, 0.95 + off, 0);
     }
   }
 
@@ -353,8 +358,27 @@ class JoyceWorldEngine {
       this._flyTo(new THREE.Vector3(6.8, 7.2, narrow ? 11.4 : 8.6), new THREE.Vector3(0, 0.75 + off, 0));
     } else if (this.mode === 'planets') {
       this._flyTo(new THREE.Vector3(0, narrow ? 12.2 : 10.5, narrow ? 25.5 : 19.5), new THREE.Vector3(0, 0.5 + off, 0));
+    } else if (this.mode === 'skits') {
+      this._flyTo(new THREE.Vector3(0, 2.35, narrow ? 10.6 : 7.0), new THREE.Vector3(0, 0.9 + off, 0));
     } else if (this.mode === 'games') {
       this._flyTo(new THREE.Vector3(0, 8.2, 16.2), new THREE.Vector3(0, 0.6 + off, 0));
+    }
+  }
+
+  /* ---- FAST LIVE AVATAR UPDATE (for sliding color palette & haircut sliders) ---- */
+  updateAvatarStudio(avatarSpec, opts = {}) {
+    if (this.mode !== 'people' || !this.studioStage) {
+      this.showAvatarStudio(avatarSpec, opts);
+      return;
+    }
+    this._lastView = { kind: 'people', avatarSpec };
+    const prevRotY = this.avatarEntity ? this.avatarEntity.rotation.y : 0;
+    if (this.avatarEntity) this.worldGroup.remove(this.avatarEntity);
+    this.avatarEntity = createAvatar3D(avatarSpec || {});
+    this.avatarEntity.rotation.y = prevRotY;
+    this.worldGroup.add(this.avatarEntity);
+    if (opts.sparkle) {
+      this.particles.sparkle(0, 1.15, 0, 10);
     }
   }
 
@@ -564,6 +588,135 @@ class JoyceWorldEngine {
       this.walker = null;
       this.resetCamera();
     }
+  }
+
+  /* ---- MODE 5: 3D SKIT STUDIO STAGE ---- */
+  showSkitStage(backdrop, castSpecs, opts = {}) {
+    this._lastView = { kind: 'skits', backdrop, castSpecs };
+    const wasSkits = this.mode === 'skits';
+    this.mode = 'skits';
+    this.subMode = 'look';
+    this.miniGame = null;
+    this.houseData = null;
+    this.planetData = null;
+    this.walker = null;
+    this.avatarEntity = null;
+    this.previewHero = null;
+    this.onFloorAction = null;
+    this.controls.enabled = true;
+    this.controls.minDistance = 3.6;
+    this.controls.maxDistance = 14.0;
+
+    const biomeMap = {
+      candy: 'candy',
+      crystal: 'crystal',
+      ocean: 'ocean',
+      forest: 'forest',
+      desert: 'desert',
+      cloud: 'cloud',
+      galaxy: 'galaxy',
+      cottage: 'house',
+      studio: 'studio'
+    };
+    const envKey = biomeMap[backdrop] || 'candy';
+    this._setEnvironment(envKey, envKey === 'galaxy' || envKey === 'crystal' || envKey === 'studio');
+    this._clearGroup(this.worldGroup);
+
+    const real = isRealistic();
+    const stageColors = {
+      candy: ['#ffd8f0', '#ff5d8f'],
+      crystal: ['#d9c8ff', '#49d6ff'],
+      ocean: ['#b8f0ff', '#1e88e5'],
+      forest: ['#c8f0c8', '#2f9e57'],
+      desert: ['#ffe6b8', '#f08a24'],
+      cloud: ['#ffffff', '#94c5ff'],
+      galaxy: ['#2d1d66', '#ff8ad4'],
+      cottage: ['#ffe7cf', '#7b4bff'],
+      studio: ['#f2eee6', '#d8b664']
+    };
+    const cols = stageColors[backdrop] || stageColors.candy;
+
+    const stage = new THREE.Group();
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.8, 4.15, 0.36, 48),
+      stdMat(cols[0], { kind: real ? 'stone' : '', roughness: 0.42 })
+    );
+    base.position.y = -0.18;
+    base.receiveShadow = true;
+    stage.add(base);
+
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(3.86, 0.085, 14, 56),
+      stdMat(cols[1], { roughness: 0.25, emissive: cols[1], emissiveIntensity: 0.35 })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.02;
+    stage.add(rim);
+
+    // Stage arch backdrop props
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI * 0.18 + (i / 4) * Math.PI * 0.64;
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.18, 0),
+        stdMat(i % 2 === 0 ? '#ffe14a' : cols[1], { roughness: 0.2, emissive: i % 2 === 0 ? '#ffb703' : cols[1], emissiveIntensity: 0.5 })
+      );
+      orb.position.set(Math.cos(a) * -3.45, 2.25 + Math.sin(a * 2) * 0.35, -1.6 - Math.sin(a) * 0.8);
+      orb.userData.floatBase = orb.position.y;
+      orb.userData.phase = i * 0.9;
+      stage.add(orb);
+    }
+
+    this.skitStage = stage;
+    this.worldGroup.add(stage);
+
+    const list = Array.isArray(castSpecs) ? castSpecs.slice(0, 3) : [];
+    const xs = list.length <= 1 ? [0] : (list.length === 2 ? [-1.18, 1.18] : [-1.68, 0, 1.68]);
+    const yaws = list.length <= 1 ? [0] : (list.length === 2 ? [0.28, -0.28] : [0.32, 0, -0.32]);
+    this.skitActors = [];
+    this.skitRings = [];
+
+    for (let i = 0; i < list.length; i++) {
+      const actor = createAvatar3D(list[i] || {}, { noPet: i > 0 });
+      actor.position.set(xs[i], 0, list.length === 3 && i === 1 ? -0.35 : 0.12);
+      actor.rotation.y = yaws[i];
+      this.worldGroup.add(actor);
+      this.skitActors.push(actor);
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62, 0.05, 10, 32),
+        stdMat('#ffe14a', { roughness: 0.2, emissive: '#ffb703', emissiveIntensity: 0.65, transparent: true, opacity: 0.22 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(actor.position.x, 0.02, actor.position.z);
+      this.worldGroup.add(ring);
+      this.skitRings.push(ring);
+    }
+
+    if (typeof opts.activeIndex === 'number') {
+      this.highlightSkitActor(opts.activeIndex);
+    }
+
+    if (!wasSkits || opts.resetCam) {
+      this.resetCamera();
+    }
+  }
+
+  highlightSkitActor(index) {
+    if (!this.skitRings) return;
+    for (let i = 0; i < this.skitRings.length; i++) {
+      const on = i === index;
+      const ring = this.skitRings[i];
+      ring.material.opacity = on ? 0.95 : 0.2;
+      ring.scale.setScalar(on ? 1.15 : 0.95);
+    }
+  }
+
+  triggerSkitActor(index, pose) {
+    if (!this.skitActors || !this.skitActors[index]) return;
+    const actor = this.skitActors[index];
+    this.highlightSkitActor(index);
+    triggerAvatarEmote(actor, pose || 'wave');
+    this.particles.sparkle(actor.position.x, 1.45, actor.position.z, 14);
   }
 
   /* ---- MODE 4: 3D MINI-GAMES ---- */
@@ -944,6 +1097,20 @@ class JoyceWorldEngine {
 
     if (this.previewHero) {
       animateAvatar3D(this.previewHero, dt, t);
+    }
+
+    if (this.mode === 'skits' && this.skitActors) {
+      for (let i = 0; i < this.skitActors.length; i++) {
+        animateAvatar3D(this.skitActors[i], dt, t + i * 0.5);
+      }
+      if (this.skitStage) {
+        for (const ch of this.skitStage.children) {
+          if (ch.userData.floatBase !== undefined) {
+            ch.position.y = ch.userData.floatBase + Math.sin(t * 2.1 + ch.userData.phase) * 0.14;
+            ch.rotation.y += dt * 1.1;
+          }
+        }
+      }
     }
 
     // Active walk or mini-game camera & physics
