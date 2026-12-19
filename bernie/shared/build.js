@@ -1,5 +1,6 @@
 /* Build-a-vehicle by finding the next real part.
-   Tap a photo of the part. It flies to its spot. Dragging is not required. */
+   Tap a photo of the part. In 3D mode it snaps onto the Three.js loader with particles;
+   in 2D fallback mode it flies to its board spot. Dragging is not required. */
 (function (root) {
   function el(tag, className) {
     var node = document.createElement(tag);
@@ -40,11 +41,13 @@
     var roundToken = 1;
     var busy = false;
     var started = false;
+    var alive = true;
     var missedIds = {};
     var gestureAt = 0;
     var gestureX = null;
     var gestureY = null;
     var guess = root.BernieGuess.createState();
+    var engine3d = null;
 
     var wrap = el("div", "build");
     var hud = el("div", "hud");
@@ -111,7 +114,14 @@
       }
     }
 
-    function paintVehicle() {
+    function paintVehicle(justPlacedId) {
+      if (engine3d) {
+        engine3d.updateBuild({
+          placed: placed.slice(),
+          targetId: started && round ? round.answer : "",
+          justPlacedId: justPlacedId || ""
+        });
+      }
       if (photo) {
         paintBoard();
         return;
@@ -130,6 +140,28 @@
         mark.dataset.id = placed[i];
         art.appendChild(mark);
       }
+    }
+
+    function attach3D(eng) {
+      if (!alive || !eng || engine3d) return;
+      engine3d = eng;
+      wrap.classList.add("is-3d");
+      engine3d.enterBuildMode({
+        placed: placed.slice(),
+        targetId: started && round ? round.answer : "",
+        quizActive: started
+      });
+    }
+
+    function onReady3D(event) {
+      if (event && event.detail) attach3D(event.detail);
+      else if (root.Bernie3D) attach3D(root.Bernie3D);
+    }
+
+    if (root.Bernie3D) {
+      attach3D(root.Bernie3D);
+    } else if (root.addEventListener) {
+      root.addEventListener("bernie-3d-ready", onReady3D);
     }
 
     function paintPips() {
@@ -172,7 +204,7 @@
           /* A tap that disables this tile can fall through onto the neighbor.
              Ignore that second hit when it is the same spot. A real tap on
              the other tile has a different point, so it still counts. */
-          if (event && typeof event.clientX === "number") {
+          if (event && typeof event.clientX === "number" && (event.clientX || event.clientY)) {
             var at = Date.now();
             var sameSpot = gestureX !== null && at - gestureAt < 450 &&
               Math.abs(event.clientX - gestureX) < 28 &&
@@ -229,6 +261,8 @@
       speaker.hidden = !on;
       choices.hidden = !on;
       startBtn.hidden = on;
+      wrap.classList.toggle ? wrap.classList.toggle("playing", !!on) : null;
+      if (engine3d) engine3d.setBuildQuizActive(!!on);
       if (on) paintWheelCue();
       else {
         var cue = hud.querySelector(".wheel-cue");
@@ -304,6 +338,10 @@
     }
 
     function flyTo(fromBtn, part, done) {
+      if (engine3d) {
+        done();
+        return;
+      }
       var photoNode = fromBtn && fromBtn.querySelector(".choice-photo");
       var to = landBox(part);
       if (reduced() || !fromBtn || !fromBtn.getBoundingClientRect || !to) {
@@ -359,15 +397,19 @@
       word.hidden = false;
       word.textContent = "You built it!";
       note.textContent = "";
+      wrap.classList.add("finished");
       art.classList.add("done-build", "shine");
       if (board) {
         board.classList.add("built", "shine");
         var skin = board.querySelector(".outline");
         if (skin) skin.remove();
       }
+      if (engine3d) engine3d.celebrateBuild();
       paintPips();
       remember();
       root.setTimeout(function () {
+        alive = false;
+        if (root.removeEventListener) root.removeEventListener("bernie-3d-ready", onReady3D);
         busy = false;
         if (opts.onDone) opts.onDone();
       }, 2000);
@@ -378,6 +420,7 @@
       var buttons = choices.querySelectorAll(".choice");
       var i;
       for (i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+      if (fromBtn) fromBtn.classList.add("correct");
       var willFinish = placed.length + 1 >= questions.order.length;
       if (!willFinish) {
         pendingRound = questions.makeRound(Math.random, placed.length + 1, part.key);
@@ -385,7 +428,7 @@
       flyTo(fromBtn, part, function () {
         if (placed.indexOf(part.id) === -1) placed.push(part.id);
         prevKey = part.key;
-        paintVehicle();
+        paintVehicle(part.id);
         paintPips();
         remember();
         if (willFinish) {

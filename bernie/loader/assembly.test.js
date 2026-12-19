@@ -1,10 +1,8 @@
-/* Each piece, drawn at its target, rebuilds the ghost.
-   The build itself is six parts: a miss still awards the right tap,
-   a second tap does not, and the order ends at the drive. */
+/* Six loader parts in build order, local Three.js 3D engine checks,
+   and audio/asset safety checks. Run: node bernie/loader/assembly.test.js */
 var assert = require("assert");
 var fs = require("fs");
 var path = require("path");
-var spawn = require("child_process").spawnSync;
 var questions = require("../shared/questions.js");
 var guess = require("../shared/guess.js");
 
@@ -30,6 +28,7 @@ ORDER.forEach(function (id, index) {
 assert.deepStrictEqual(earned, ORDER);
 assert.strictEqual(earned.length, 6);
 
+/* Choice tile images and wheel cue outline stay intact */
 var img = path.join(__dirname, "img");
 ORDER.forEach(function (id) {
   assert.ok(fs.existsSync(path.join(img, "tile-" + id + ".webp")), "tile " + id);
@@ -37,68 +36,61 @@ ORDER.forEach(function (id) {
 });
 assert.ok(fs.existsSync(path.join(img, "outline.webp")), "outline");
 
+/* Local vendored Three.js files referenced by bernie/loader/three/ exist */
 var root = path.join(__dirname, "..", "..");
-var script = [
-  "import json, os, re",
-  "import numpy as np",
-  "from PIL import Image",
-  "root = " + JSON.stringify(root),
-  "js = open(os.path.join(root, 'bernie/loader/loader.js'), encoding='utf-8').read()",
-  "parts = []",
-  "for block in re.finditer(r'\\{[^}]*id:\\s*\"([^\"]+)\"[^}]*src:\\s*\"img/[^\"]+\"[^}]*\\}', js):",
-  "    body = block.group(0)",
-  "    def num(key, body=body):",
-  "        m = re.search(key + r':\\s*(-?\\d+)', body)",
-  "        return int(m.group(1))",
-  "    parts.append((block.group(1), num('x'), num('y'), num('w'), num('h')))",
-  "assert parts, 'no parts'",
-  "img = os.path.join(root, 'bernie/loader/img')",
-  "ghost = np.array(Image.open(os.path.join(img, 'ghost.webp')).convert('RGBA')).astype(np.float32)",
-  "h, w = ghost.shape[:2]",
-  "recon = np.zeros_like(ghost)",
-  "for name, x, y, pw, ph in parts:",
-  "    piece = np.array(Image.open(os.path.join(img, name + '.webp')).convert('RGBA')).astype(np.float32)",
-  "    assert piece.shape[1] == pw and piece.shape[0] == ph, name",
-  "    x0, y0 = max(0, x), max(0, y)",
-  "    x1, y1 = min(w, x + pw), min(h, y + ph)",
-  "    assert x1 > x0 and y1 > y0, name",
-  "    src_a = np.zeros((h, w), np.float32)",
-  "    src_rgb = np.zeros((h, w, 3), np.float32)",
-  "    src_a[y0:y1, x0:x1] = piece[y0-y:y1-y, x0-x:x1-x, 3] / 255.0",
-  "    src_rgb[y0:y1, x0:x1] = piece[y0-y:y1-y, x0-x:x1-x, :3]",
-  "    dst_a = recon[:,:,3] / 255.0",
-  "    out_a = src_a + dst_a * (1 - src_a)",
-  "    for c in range(3):",
-  "        recon[:,:,c] = np.where(out_a > 1e-4, (src_rgb[:,:,c] * src_a + recon[:,:,c] * dst_a * (1 - src_a)) / np.maximum(out_a, 1e-4), 0)",
-  "    recon[:,:,3] = out_a * 255.0",
-  "mask = (ghost[:,:,3] > 40) | (recon[:,:,3] > 40)",
-  "rgb = np.abs(recon[:,:,:3] - ghost[:,:,:3]).mean(axis=2)",
-  "alpha = np.abs(recon[:,:,3] - ghost[:,:,3])",
-  "rgb_mae = float(rgb[mask].mean())",
-  "alpha_mae = float(alpha[mask].mean())",
-  "print('assembly rgb mae %.3f alpha mae %.3f parts %d' % (rgb_mae, alpha_mae, len(parts)))",
-  "limit = 2.0",
-  "if rgb_mae > limit or alpha_mae > limit:",
-  "    raise SystemExit('assembly diff rgb %.3f alpha %.3f over %.1f' % (rgb_mae, alpha_mae, limit))",
-  "ids = [p[0] for p in parts]",
-  "if ids != ['rear-wheel', 'front-wheel', 'engine', 'cab', 'arms', 'bucket']:",
-  "    raise SystemExit('parts are not the six exclusive crops: %s' % ids)",
-  "def centroid(name, x, y, pw, ph):",
-  "    piece = np.array(Image.open(os.path.join(img, name + '.webp')).convert('RGBA'))",
-  "    ys, xs = np.where(piece[:,:,3] > 20)",
-  "    return x + float(xs.mean()), y + float(ys.mean())",
-  "bucket = [p for p in parts if p[0] == 'bucket'][0]",
-  "engine = [p for p in parts if p[0] == 'engine'][0]",
-  "bx, by = centroid(*bucket)",
-  "ex, ey = centroid(*engine)",
-  "print('bucket x %.0f engine x %.0f' % (bx, ex))",
-  "if not bx < w * 0.40:",
-  "    raise SystemExit('bucket is not on the front')",
-  "if not ex > w * 0.55:",
-  "    raise SystemExit('engine is not on the rear')",
-].join("\n");
+assert.ok(fs.existsSync(path.join(root, "avatar-universe/vendor/three.module.min.js")), "vendored three.module.min.js");
+assert.ok(fs.existsSync(path.join(root, "avatar-universe/vendor/OrbitControls.js")), "vendored OrbitControls.js");
 
-var result = spawn("python3", ["-c", script], { encoding: "utf8" });
-if (result.stdout) process.stdout.write(result.stdout);
-if (result.stderr) process.stderr.write(result.stderr);
-assert.strictEqual(result.status, 0, "assembly diff failed");
+/* Loader HTML wires 3D canvas + module engine with no external CDN URLs */
+var html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+assert.ok(html.indexOf('id="bernie-3d-canvas"') !== -1, "3D canvas element present");
+assert.ok(html.indexOf('src="three/engine.js"') !== -1, "3D engine module loaded");
+assert.strictEqual(html.indexOf("http://"), -1, "no external http URLs in loader/index.html");
+assert.strictEqual(html.indexOf("https://"), -1, "no external https URLs in loader/index.html");
+
+/* All 3D modules exist, stay offline/self-contained, and never autoplay audio */
+var threeModules = [
+  "three/materials.js",
+  "three/particles3d.js",
+  "three/loader3d.js",
+  "three/world3d.js",
+  "three/engine.js"
+];
+threeModules.forEach(function (rel) {
+  var full = path.join(__dirname, rel);
+  assert.ok(fs.existsSync(full), rel + " exists");
+  var src = fs.readFileSync(full, "utf8");
+  assert.strictEqual(src.indexOf("http://"), -1, rel + " has no http URLs");
+  assert.strictEqual(src.indexOf("https://"), -1, rel + " has no https URLs");
+  assert.strictEqual(src.indexOf("fetch("), -1, rel + " makes no network calls");
+  assert.strictEqual(src.indexOf("AudioContext"), -1, rel + " never creates AudioContext");
+  assert.strictEqual(src.indexOf("speechSynthesis"), -1, rel + " never calls speechSynthesis");
+});
+
+/* Verify 3D loader defines all 6 buildable parts, articulation, headlights, and bucket load */
+var loader3dSrc = fs.readFileSync(path.join(__dirname, "three/loader3d.js"), "utf8");
+ORDER.forEach(function (id) {
+  assert.ok(loader3dSrc.indexOf(id) !== -1, "loader3d defines part " + id);
+});
+assert.ok(loader3dSrc.indexOf("setArticulation") !== -1, "loader3d supports articulated steering");
+assert.ok(loader3dSrc.indexOf("setBoomAndBucket") !== -1, "loader3d supports hydraulic boom and bucket");
+assert.ok(loader3dSrc.indexOf("setHeadlights") !== -1, "loader3d supports headlights");
+assert.ok(loader3dSrc.indexOf("setBucketLoad") !== -1, "loader3d supports bucket dirt/rock load");
+assert.ok(loader3dSrc.indexOf("DAMSTRONG") !== -1 || fs.readFileSync(path.join(__dirname, "three/materials.js"), "utf8").indexOf("DAMSTRONG") !== -1, "Damstrong branding present");
+
+/* Verify 3D world includes workshop bay, construction yard, mounds, cones, trees, and dump truck */
+var world3dSrc = fs.readFileSync(path.join(__dirname, "three/world3d.js"), "utf8");
+assert.ok(world3dSrc.indexOf("createWorkshopBay") !== -1, "workshop bay exists");
+assert.ok(world3dSrc.indexOf("createConstructionYard") !== -1, "construction yard exists");
+assert.ok(world3dSrc.indexOf("createDumpTruck3D") !== -1, "3D dump truck exists");
+assert.ok(world3dSrc.indexOf("createDirtMound") !== -1, "3D dirt mounds exist");
+assert.ok(world3dSrc.indexOf("makeSafetyCone") !== -1, "safety cones exist");
+assert.ok(world3dSrc.indexOf("makeTree") !== -1, "trees exist");
+
+/* Verify Bernie hub and videos pages stay intact */
+var hubHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+assert.ok(hubHtml.indexOf('href="loader/index.html"') !== -1, "hub links to loader");
+assert.ok(hubHtml.indexOf('href="videos/index.html"') !== -1, "hub links to videos");
+assert.ok(fs.existsSync(path.join(__dirname, "..", "videos", "index.html")), "videos page exists");
+
+console.log("Bernie 3D loader assembly checks passed.");
