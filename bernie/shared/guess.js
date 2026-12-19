@@ -1,5 +1,6 @@
-/* A wrong tap greys that choice. The part is still earned when he
-   then taps the right one. A second tap on a finished round does nothing. */
+/* A wrong tap locks this round so Bernie never redoes a missed question:
+   show brief wrong feedback and advance to a fresh question.
+   A second tap on a finished round does nothing. */
 (function (root) {
   function createState() {
     return { round: openRound() };
@@ -22,10 +23,12 @@
         cooldown: false,
         greyChoice: false,
         wrong: false,
+        advance: false,
         say: "",
         revoke: false
       };
     }
+    round.done = true;
     if (!correct) {
       return {
         ignore: false,
@@ -33,17 +36,18 @@
         cooldown: false,
         greyChoice: true,
         wrong: true,
+        advance: true,
         say: "Try again",
         revoke: false
       };
     }
-    round.done = true;
     return {
       ignore: false,
       earned: true,
       cooldown: false,
       greyChoice: false,
       wrong: false,
+      advance: true,
       say: "Yes!",
       revoke: false
     };
