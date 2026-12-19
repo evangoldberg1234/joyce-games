@@ -17,7 +17,7 @@ var banks = {
 
 var ids = {};
 var counts = {};
-var STATIC_PER_LEVEL = 10;
+var STATIC_PER_LEVEL = 30;
 
 function fail(message) {
   throw new Error(message);
@@ -102,6 +102,7 @@ function tokenize(src) {
     if (src.slice(i, i + 2) === "__") { out.push({ t: "id", v: "__" }); i += 2; continue; }
     if (/[a-z]/.test(ch)) { out.push({ t: "id", v: ch }); i += 1; continue; }
     if (ch === MINUS || ch === "-") { out.push({ t: "-" }); i += 1; continue; }
+    if (ch === "\u221A") { out.push({ t: "sqrt" }); i += 1; continue; }
     if (ch === "\u00B2") { out.push({ t: "pow", v: 2 }); i += 1; continue; }
     if (ch === "\u00B3") { out.push({ t: "pow", v: 3 }); i += 1; continue; }
     if ("+×÷/()".indexOf(ch) !== -1) { out.push({ t: ch }); i += 1; continue; }
@@ -124,6 +125,7 @@ function readExpr(src, vars) {
   function atom() {
     var tok = peek();
     if (!tok) throw new Error("ran out in " + src);
+    if (tok.t === "sqrt") { pos += 1; return Math.sqrt(atom()); }
     if (tok.t === "num") { pos += 1; return tok.v; }
     if (tok.t === "id") {
       pos += 1;
@@ -178,6 +180,7 @@ function near(a, b) {
 
 var KINDS = {
   int: /^\u2212?\d+$/,
+  dec: /^\u2212?\d+\.\d+$/,
   money: /^\$\d+\.\d\d$/,
   rem: /^\d+ R \d+$/,
   frac: /^\d+\/\d+$/,
@@ -193,7 +196,7 @@ function kindOf(choice) {
 
 function numberOf(choice) {
   var kind = kindOf(choice);
-  if (kind === "int") return Number(choice.replace(MINUS, "-"));
+  if (kind === "int" || kind === "dec") return Number(choice.replace(MINUS, "-"));
   if (kind === "money") return Math.round(Number(choice.slice(1)) * 100);
   if (kind === "frac") return readExpr(choice);
   return NaN;
@@ -216,6 +219,7 @@ function statementTrue(choice) {
 function treeValue(node, vars) {
   if (node.k === "n") return node.v;
   if (node.k === "v") return vars[node.name];
+  if (node.k === "r") return Math.sqrt(treeValue(node.a, vars));
   var l = treeValue(node.l, vars);
   var r = treeValue(node.r, vars);
   if (node.o === "+") return l + r;
@@ -242,8 +246,9 @@ function checkMath(q) {
   var kind = kindOf(answer);
   assert.ok(kind, where + " odd answer format " + answer);
   q.choices.forEach(function (choice) {
-    assert.strictEqual(kindOf(choice), kind, where + " choice " + choice + " is not shaped like " + answer);
-    if ((kind === "int" || kind === "money") && !spec.neg && numberOf(answer) >= 0) {
+    assert.ok(kindOf(choice) === kind || ((kind === "int" || kind === "dec") && (kindOf(choice) === "int" || kindOf(choice) === "dec")),
+      where + " choice " + choice + " is not shaped like " + answer);
+    if ((kind === "int" || kind === "money" || kind === "dec") && !spec.neg && numberOf(answer) >= 0) {
       assert.ok(numberOf(choice) >= 0, where + " negative choice " + choice);
     }
   });
@@ -311,6 +316,30 @@ function checkMath(q) {
     var best = spec.want === "greatest" ? Math.max.apply(null, values) : Math.min.apply(null, values);
     assert.ok(near(numberOf(answer), best), where + " not the " + spec.want);
     q.choices.forEach(function (choice) { assert.ok(q.prompt.indexOf(choice) !== -1, where + " prompt is missing " + choice); });
+  } else if (spec.op === "quadEq") {
+    var qx = numberOf(answer);
+    assert.ok(qx > 0 && near(spec.a * qx * qx + spec.b, spec.c), where + " quadEq");
+  } else if (spec.op === "pctOf") {
+    assert.ok(near(numberOf(answer), spec.whole * spec.pct / 100), where + " pctOf");
+  } else if (spec.op === "pctDiscount") {
+    assert.ok(near(numberOf(answer), spec.price * (100 - spec.pct) / 100), where + " pctDiscount");
+  } else if (spec.op === "pctReverse") {
+    assert.ok(near(numberOf(answer) * spec.pct / 100, spec.part), where + " pctReverse");
+  } else if (spec.op === "dec") {
+    assert.ok(near(numberOf(answer), Math.round(spec.ansHundredths) / 100), where + " dec");
+  } else if (spec.op === "seq") {
+    assert.strictEqual(numberOf(answer), spec.next, where + " seq");
+  } else if (spec.op === "angle") {
+    assert.strictEqual(numberOf(answer), spec.ans, where + " angle");
+  } else if (spec.op === "slope") {
+    assert.ok(near(numberOf(answer) * (spec.x2 - spec.x1), spec.y2 - spec.y1), where + " slope");
+  } else if (spec.op === "pyth") {
+    assert.strictEqual(spec.a * spec.a + spec.b * spec.b, spec.c * spec.c, where + " pyth triple");
+    assert.strictEqual(numberOf(answer), spec.hyp ? spec.c : spec.b, where + " pyth");
+  } else if (spec.op === "sumDiff") {
+    var big = (spec.sum + spec.diff) / 2;
+    var small = (spec.sum - spec.diff) / 2;
+    assert.strictEqual(numberOf(answer), spec.want === "larger" ? big : small, where + " sumDiff");
   } else {
     fail(where + " unchecked op " + spec.op);
   }
