@@ -2,10 +2,19 @@
    Include this script, then at the end of a level:
    JoyceBrainBreaks.levelEnd({ won: true, level: n }).then(continueGame);
    The promise resolves when the child taps Keep playing.
-   There is no timer. Question difficulty uses the saved subject
-   level plus a small nudge from the game level. */
+   Includes persistent no-repeat decks, shared kid-friendly scoreboard,
+   no-redo advance on wrong answer, and a compact text search bar. */
 (function () {
   var STORAGE_KEY = "joyce-brain-breaks";
+  var SCORE_KEY = "joyce-question-scoreboard";
+  var SCORE_META = [
+    { id: "math", label: "Math" },
+    { id: "parsha", label: "Parsha" },
+    { id: "hebrew", label: "Hebrew" },
+    { id: "russian", label: "Russian" },
+    { id: "english", label: "English" },
+    { id: "verbal", label: "Verbal" }
+  ];
   var waiters = [];
   var booted = false;
   var session = null;
@@ -13,6 +22,36 @@
   function whenReady(fn) {
     if (booted) fn();
     else waiters.push(fn);
+  }
+
+  function loadScoreboard() {
+    var base = window.BBEngine && window.BBEngine.freshScoreboard
+      ? window.BBEngine.freshScoreboard()
+      : { streak: 0, bestStreak: 0, categories: {} };
+    try {
+      var saved = JSON.parse(localStorage.getItem(SCORE_KEY) || "null");
+      if (!saved || typeof saved !== "object") return base;
+      base.streak = Math.max(0, Number(saved.streak) || 0);
+      base.bestStreak = Math.max(base.streak, Number(saved.bestStreak) || 0);
+      SCORE_META.forEach(function (meta) {
+        var r = (saved.categories && saved.categories[meta.id]) || {};
+        var c = Math.max(0, Number(r.correct) || 0);
+        var t = Math.max(c, Number(r.total) || 0);
+        base.categories[meta.id] = {
+          correct: c,
+          total: t,
+          streak: Math.max(0, Number(r.streak) || 0),
+          bestStreak: Math.max(0, Number(r.bestStreak) || 0)
+        };
+      });
+    } catch (err) { /* ignore private mode */ }
+    return base;
+  }
+
+  function saveScoreboard(board) {
+    try {
+      localStorage.setItem(SCORE_KEY, JSON.stringify(board));
+    } catch (err) { /* ignore private mode */ }
   }
 
   function createSession() {
@@ -28,8 +67,13 @@
     var overlay = null;
     var questions = [];
     var qIndex = 0;
-    var misses = 0;
+    var requiredCorrect = 3;
+    var correctInRound = 0;
+    var wrongInRound = 0;
     var recorded = false;
+    var answeredWrong = false;
+    var searchOpen = false;
+    var searchQuery = "";
     var owner = null;
     var phase = "players";
     var advanceTimer = 0;
@@ -37,6 +81,11 @@
     function kid(name) {
       if (!state[name]) state[name] = window.BBEngine.freshKid(name);
       return state[name];
+    }
+
+    function ensureDecks() {
+      if (!state.decks || typeof state.decks !== "object") state.decks = {};
+      return state.decks;
     }
 
     function save() {
@@ -106,16 +155,47 @@
       return window.BBEngine.effectiveLevel(stored, subject, gameLevel, boost);
     }
 
-    function makeQuestion(subject, who, rng, reading) {
+    function deckKey(subject, level) {
+      return (state.player || "joyce") + ":" + subject + ":" + level;
+    }
+
+    function makeQuestion(subject, who, rng, reading, avoidPrompt) {
       var level = levelFor(who, subject);
-      if (subject === "math") return window.BBEngine.generateMath(level, rng);
-      if (subject === "words") return window.BBEngine.generateWords(level, rng);
+      var decks = ensureDecks();
+      var dk = deckKey(subject, level);
+
+      if (subject === "math") {
+        var qm = null;
+        var recentM = Array.isArray(decks[dk]) ? decks[dk] : [];
+        for (var triesM = 0; triesM < 25; triesM++) {
+          qm = window.BBEngine.generateMath(level, rng);
+          if (qm.prompt !== avoidPrompt && recentM.indexOf(qm.prompt) === -1) break;
+        }
+        decks[dk] = recentM.concat([qm.prompt]).slice(-40);
+        return qm;
+      }
+
+      if (subject === "words") {
+        var qw = null;
+        var recentW = Array.isArray(decks[dk]) ? decks[dk] : [];
+        for (var triesW = 0; triesW < 25; triesW++) {
+          qw = window.BBEngine.generateWords(level, rng);
+          if (qw.prompt !== avoidPrompt && recentW.indexOf(qw.prompt) === -1) break;
+        }
+        decks[dk] = recentW.concat([qw.prompt]).slice(-40);
+        return qw;
+      }
+
       if (subject === "translate") {
-        var pack = window.BBEngine.generateTranslate(level, rng, state.dirIndex || 0);
+        var pack = window.BBEngine.generateTranslateFromDeck(level, rng, state.dirIndex || 0, decks[dk]);
         state.dirIndex = pack.nextDirIndex;
+        decks[dk] = pack.deck;
         return pack.question;
       }
-      return window.BBEngine.pickParsha(level, rng, reading);
+
+      var pPack = window.BBEngine.pickParshaFromDeck(level, rng, reading, decks[dk]);
+      decks[dk] = pPack.deck;
+      return pPack.question;
     }
 
     function buildQuestions(who) {
@@ -124,6 +204,7 @@
       var rng = window.BBEngine.mulberry32((Date.now() ^ ((state.rotIndex + 1) * 9973)) >>> 0);
       var reading = readingNow();
       if (reading === "pending") reading = null;
+      requiredCorrect = plan.subjects.length || 3;
       return plan.subjects.map(function (subject) {
         return makeQuestion(subject, who, rng, reading);
       });
@@ -149,13 +230,15 @@
       if (!questions.length) {
         questions = buildQuestions(kid(name));
         qIndex = 0;
+        correctInRound = 0;
+        wrongInRound = 0;
         save();
         showQuestion();
         return;
       }
       refreshLaterQuestions();
       save();
-      if (returnPhase === "reveal" || returnPhase === "done") phase = returnPhase;
+      if (returnPhase === "done") phase = returnPhase;
       else phase = "question";
       render();
     }
@@ -167,8 +250,11 @@
       breakOpen = true;
       questions = [];
       qIndex = 0;
-      misses = 0;
+      correctInRound = 0;
+      wrongInRound = 0;
       recorded = false;
+      answeredWrong = false;
+      searchOpen = false;
       window.clearTimeout(advanceTimer);
       openPromise = new Promise(function (resolve) {
         finishBreak = resolve;
@@ -212,8 +298,8 @@
     }
 
     function showQuestion() {
-      misses = 0;
       recorded = false;
+      answeredWrong = false;
       owner = state.player;
       phase = "question";
       render();
@@ -221,10 +307,19 @@
 
     function nextStep() {
       window.clearTimeout(advanceTimer);
-      if (qIndex >= questions.length - 1) {
+      if (correctInRound >= requiredCorrect && qIndex >= questions.length - 1) {
         phase = "done";
         render();
         return;
+      }
+      if (qIndex >= questions.length - 1) {
+        var who = kid(owner || state.player);
+        var rng = window.BBEngine.mulberry32((Date.now() + Math.floor(Math.random() * 9999)) >>> 0);
+        var reading = readingNow();
+        if (reading === "pending") reading = null;
+        var prev = questions[qIndex];
+        questions.push(makeQuestion(prev.subject, who, rng, reading, prev.prompt));
+        save();
       }
       qIndex += 1;
       showQuestion();
@@ -234,46 +329,166 @@
       if (recorded) return;
       recorded = true;
       var who = kid(owner || state.player);
-      var subject = questions[qIndex].subject;
-      window.BBEngine.noteAnswer(who[subject], subject, correct);
+      var q = questions[qIndex];
+      window.BBEngine.noteAnswer(who[q.subject], q.subject, correct);
       save();
+      var board = loadScoreboard();
+      var cat = window.BBEngine.categoryForBreakQuestion(q);
+      window.BBEngine.recordScore(board, cat, correct);
+      saveScoreboard(board);
     }
 
     function onChoice(button, question) {
       if (phase !== "question") return;
-      if (button.disabled) return;
+      if (button.disabled || recorded) return;
+      var buttons = overlay.querySelectorAll(".bb-choice");
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].disabled = true;
+        if (buttons[i].getAttribute("data-choice") === question.answer) {
+          buttons[i].classList.add("right");
+        }
+      }
+
       if (button.getAttribute("data-choice") === question.answer) {
+        correctInRound += 1;
         grade(true);
-        button.classList.add("right");
         var note = overlay.querySelector(".bb-note");
-        var buttons = overlay.querySelectorAll(".bb-choice");
-        for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
         if (!window.JoyceStyle) {
           if (note) note.textContent = "Yes!";
-          advanceTimer = window.setTimeout(nextStep, 700);
+          advanceTimer = window.setTimeout(nextStep, 650);
           return;
         }
         var lead = window.JoyceStyle.t("bb.yes", "Yes!");
         var showWhy = window.JoyceStyle.get() !== "young" && question.explain;
         if (note) note.textContent = showWhy ? lead + " " + question.explain : lead;
-        advanceTimer = window.setTimeout(nextStep, showWhy ? 1800 : 700);
+        advanceTimer = window.setTimeout(nextStep, showWhy ? 1500 : 650);
         return;
       }
-      misses += 1;
-      grade(false);
-      button.disabled = true;
+
+      /* Wrong answer: NO retry on the same question!
+         Record miss (streak resets to 0), append a fresh replacement
+         question so Joyce still earns requiredCorrect right answers,
+         show brief feedback + right answer, and advance cleanly. */
+      wrongInRound += 1;
+      answeredWrong = true;
       button.classList.add("wrong");
-      if (misses >= 2) {
-        phase = "reveal";
-        render();
-        return;
+      grade(false);
+      var who = kid(owner || state.player);
+      var rng = window.BBEngine.mulberry32((Date.now() + wrongInRound * 4099) >>> 0);
+      var reading = readingNow();
+      if (reading === "pending") reading = null;
+      var updated = window.BBEngine.handleWrongAnswer(
+        { questions: questions, correctCount: correctInRound, wrongCount: wrongInRound, requiredCorrect: requiredCorrect },
+        question,
+        function (subj, missed) { return makeQuestion(subj, who, rng, reading, missed.prompt); }
+      );
+      questions = updated.questions;
+      save();
+      updateScoreboardEl();
+
+      var noteEl = overlay.querySelector(".bb-note");
+      var msg = "Almost! Try another one.";
+      if (noteEl) {
+        noteEl.textContent = msg + " Right answer: " + question.answer + (question.explain ? " — " + question.explain : "");
       }
-      var hint = overlay.querySelector(".bb-note");
-      if (!window.JoyceStyle) {
-        if (hint) hint.textContent = "Almost! Try another one.";
-      } else if (hint) {
-        hint.textContent = window.JoyceStyle.t("bb.almost", "Almost! Try another one.");
+      var nextBtn = overlay.querySelector(".bb-next-fresh");
+      if (nextBtn) {
+        nextBtn.hidden = false;
       }
+      advanceTimer = window.setTimeout(nextStep, 2200);
+    }
+
+    function updateScoreboardEl() {
+      if (!overlay) return;
+      var sb = overlay.querySelector(".bb-scoreboard");
+      if (!sb) return;
+      var board = loadScoreboard();
+      var streakEl = sb.querySelector("[data-bb-streak]");
+      var bestEl = sb.querySelector("[data-bb-best]");
+      if (streakEl) streakEl.textContent = "Streak " + board.streak;
+      if (bestEl) bestEl.textContent = "Best " + board.bestStreak;
+      SCORE_META.forEach(function (meta) {
+        var chip = sb.querySelector('[data-bb-cat="' + meta.id + '"]');
+        if (!chip) return;
+        var row = board.categories[meta.id] || { correct: 0, total: 0 };
+        chip.textContent = meta.label + " " + row.correct + "/" + row.total;
+        chip.classList.toggle("has-score", row.total > 0);
+      });
+    }
+
+    function renderScoreboard() {
+      var wrap = document.createElement("div");
+      wrap.className = "bb-scoreboard";
+      wrap.setAttribute("aria-label", "Scoreboard");
+      var head = document.createElement("div");
+      head.className = "bb-sb-head";
+      var st = document.createElement("span");
+      st.className = "bb-sb-pill bb-sb-streak";
+      st.setAttribute("data-bb-streak", "1");
+      var bs = document.createElement("span");
+      bs.className = "bb-sb-pill bb-sb-best";
+      bs.setAttribute("data-bb-best", "1");
+      head.appendChild(st);
+      head.appendChild(bs);
+      wrap.appendChild(head);
+
+      var cats = document.createElement("div");
+      cats.className = "bb-sb-cats";
+      SCORE_META.forEach(function (meta) {
+        var chip = document.createElement("span");
+        chip.className = "bb-sb-cat";
+        chip.setAttribute("data-bb-cat", meta.id);
+        cats.appendChild(chip);
+      });
+      wrap.appendChild(cats);
+      return wrap;
+    }
+
+    function renderSearchDrawer() {
+      var box = document.createElement("div");
+      box.className = "bb-search-box";
+      var input = document.createElement("input");
+      input.type = "search";
+      input.className = "bb-search-input";
+      input.value = searchQuery;
+      input.setAttribute("placeholder", "Search topics, parsha, or words...");
+      input.setAttribute("aria-label", "Search questions or topics");
+      input.autocomplete = "off";
+      box.appendChild(input);
+
+      var list = document.createElement("div");
+      list.className = "bb-search-results";
+      box.appendChild(list);
+
+      function drawHits() {
+        var q = input.value.trim();
+        searchQuery = input.value;
+        list.innerHTML = "";
+        if (!q) return;
+        var hits = window.BBEngine.searchContent(q, { limit: 8 });
+        if (!hits.length) {
+          var empty = document.createElement("p");
+          empty.className = "bb-search-empty";
+          empty.textContent = "No matches found.";
+          list.appendChild(empty);
+          return;
+        }
+        hits.forEach(function (hit) {
+          var row = document.createElement("div");
+          row.className = "bb-search-hit";
+          var tag = document.createElement("strong");
+          tag.textContent = hit.title + ": ";
+          var txt = document.createElement("span");
+          txt.textContent = hit.prompt + " → " + hit.answer;
+          row.appendChild(tag);
+          row.appendChild(txt);
+          list.appendChild(row);
+        });
+      }
+
+      input.addEventListener("input", drawHits);
+      drawHits();
+      return box;
     }
 
     function speak(text, lang) {
@@ -298,7 +513,7 @@
       if (!overlay) return;
       overlay.innerHTML = "";
       overlay.setAttribute("data-screen", phase);
-      if (phase !== "question" && phase !== "reveal") {
+      if (phase !== "question") {
         overlay.removeAttribute("data-subject");
         overlay.removeAttribute("data-answer");
       }
@@ -311,6 +526,23 @@
       kicker.className = "bb-kicker";
       kicker.textContent = window.JoyceStyle ? window.JoyceStyle.t("bb.kicker", "Brain Break") : "Brain Break";
       top.appendChild(kicker);
+
+      var actions = document.createElement("div");
+      actions.className = "bb-top-actions";
+      var searchBtn = document.createElement("button");
+      searchBtn.type = "button";
+      searchBtn.className = "bb-search-btn";
+      searchBtn.textContent = searchOpen ? "Close" : "Search";
+      searchBtn.addEventListener("click", function () {
+        searchOpen = !searchOpen;
+        render();
+        if (searchOpen) {
+          var inp = overlay.querySelector(".bb-search-input");
+          if (inp) inp.focus();
+        }
+      });
+      actions.appendChild(searchBtn);
+
       if (phase !== "players" || questions.length) {
         var switcher = document.createElement("button");
         switcher.type = "button";
@@ -328,9 +560,14 @@
           phase = "players";
           render();
         });
-        top.appendChild(switcher);
+        actions.appendChild(switcher);
       }
+      top.appendChild(actions);
       card.appendChild(top);
+
+      if (searchOpen) {
+        card.appendChild(renderSearchDrawer());
+      }
 
       if (phase === "players") {
         var title = document.createElement("h2");
@@ -385,15 +622,15 @@
         overlay.setAttribute("data-answer", question.answer);
         var dots = document.createElement("ul");
         dots.className = "bb-progress";
-        for (var d = 0; d < questions.length; d++) {
+        for (var d = 0; d < requiredCorrect; d++) {
           var dot = document.createElement("li");
-          if (d <= qIndex) dot.className = "on";
+          if (d < correctInRound) dot.className = "on";
           dots.appendChild(dot);
         }
         card.appendChild(dots);
         var step = document.createElement("p");
         step.className = "bb-sub";
-        step.textContent = labelFor(question) + " · " + (qIndex + 1) + " of " + questions.length;
+        step.textContent = labelFor(question) + " · " + correctInRound + " of " + requiredCorrect + " right";
         card.appendChild(step);
         if (question.subject === "parsha" && question.weekTitle) {
           var week = document.createElement("p");
@@ -422,46 +659,38 @@
             card.appendChild(hear);
           }
         }
-        if (phase === "reveal") {
-          var answer = document.createElement("p");
-          answer.className = "bb-answer " + scriptClass(question.answer);
-          answer.textContent = question.answer;
-          if (scriptClass(question.answer) === "bb-he") answer.setAttribute("dir", "rtl");
-          var explain = document.createElement("p");
-          explain.className = "bb-explain";
-          explain.textContent = question.explain;
-          var got = document.createElement("button");
-          got.type = "button";
-          got.className = "bb-next";
-          got.textContent = window.JoyceStyle ? window.JoyceStyle.t("bb.got", "Got it") : "Got it";
-          got.addEventListener("click", nextStep);
-          card.appendChild(answer);
-          card.appendChild(explain);
-          card.appendChild(got);
-        } else {
-          var choices = document.createElement("div");
-          choices.className = "bb-choices";
-          question.choices.forEach(function (choice) {
-            var button = document.createElement("button");
-            button.type = "button";
-            button.className = "bb-choice " + scriptClass(choice);
-            button.textContent = choice;
-            button.setAttribute("data-choice", choice);
-            if (scriptClass(choice) === "bb-he") button.setAttribute("dir", "rtl");
-            button.addEventListener("click", function () {
-              onChoice(button, question);
-            });
-            choices.appendChild(button);
+        var choices = document.createElement("div");
+        choices.className = "bb-choices";
+        question.choices.forEach(function (choice) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "bb-choice " + scriptClass(choice);
+          button.textContent = choice;
+          button.setAttribute("data-choice", choice);
+          if (scriptClass(choice) === "bb-he") button.setAttribute("dir", "rtl");
+          button.addEventListener("click", function () {
+            onChoice(button, question);
           });
-          var note = document.createElement("p");
-          note.className = "bb-note";
-          note.textContent = "";
-          card.appendChild(choices);
-          card.appendChild(note);
-        }
+          choices.appendChild(button);
+        });
+        var note = document.createElement("p");
+        note.className = "bb-note";
+        note.textContent = "";
+        var nextFresh = document.createElement("button");
+        nextFresh.type = "button";
+        nextFresh.className = "bb-next bb-next-fresh";
+        nextFresh.textContent = "Next question →";
+        nextFresh.hidden = !answeredWrong;
+        nextFresh.addEventListener("click", nextStep);
+
+        card.appendChild(choices);
+        card.appendChild(note);
+        card.appendChild(nextFresh);
       }
 
+      card.appendChild(renderScoreboard());
       overlay.appendChild(card);
+      updateScoreboardEl();
     }
 
     function playerButton(label, name) {
@@ -514,12 +743,13 @@
   }
 
   function loadState() {
-    var empty = { player: null, rotIndex: 0, dirIndex: 0 };
+    var empty = { player: null, rotIndex: 0, dirIndex: 0, decks: {} };
     try {
       var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       if (!saved || typeof saved !== "object") return empty;
       saved.rotIndex = Number(saved.rotIndex) || 0;
       saved.dirIndex = Number(saved.dirIndex) || 0;
+      if (!saved.decks || typeof saved.decks !== "object") saved.decks = {};
       if (saved.player !== "joyce" && saved.player !== "miriam") saved.player = null;
       return saved;
     } catch (err) {

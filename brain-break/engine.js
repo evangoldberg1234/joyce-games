@@ -762,11 +762,228 @@
     return { date: saturdayIso, kind: "holiday", ids: ["general"], title: holidayTitle || "Holiday" };
   }
 
+  /* ---------- no-repeat deck, scoreboard, no-redo, and search helpers ---------- */
+
+  var SCORE_KEY = "joyce-question-scoreboard";
+  var SCORE_CATEGORIES = ["math", "parsha", "hebrew", "russian", "english", "verbal"];
+
+  function nextFromDeck(poolIds, deckState, rng) {
+    rng = rng || Math.random;
+    var state = deckState && typeof deckState === "object" ? deckState : { remaining: [], last: null };
+    var valid = {};
+    var i;
+    for (i = 0; i < poolIds.length; i++) valid[poolIds[i]] = true;
+    var remaining = Array.isArray(state.remaining)
+      ? state.remaining.filter(function (id) { return !!valid[id]; })
+      : [];
+    if (!remaining.length) {
+      remaining = shuffle(rng, poolIds);
+      if (remaining.length > 1 && state.last && remaining[0] === state.last) {
+        var swapAt = 1 + Math.floor(rng() * (remaining.length - 1));
+        var tmp = remaining[0];
+        remaining[0] = remaining[swapAt];
+        remaining[swapAt] = tmp;
+      }
+    }
+    var id = remaining.shift();
+    if (remaining.length && id === state.last) {
+      remaining.push(id);
+      id = remaining.shift();
+    }
+    return {
+      id: id,
+      deck: { remaining: remaining, last: id }
+    };
+  }
+
+  function pickParshaFromDeck(level, rng, reading, deckState) {
+    level = clampLevel(level, MAX.parsha);
+    var bank = root.BB_PARSHA_QUESTIONS || [];
+    var ids = reading && reading.ids ? reading.ids : [];
+    var pool = bank.filter(function (item) {
+      return ids.indexOf(item.parsha) !== -1 && item.level === level;
+    });
+    if (!pool.length) {
+      pool = bank.filter(function (item) {
+        return ids.indexOf(item.parsha) !== -1;
+      });
+    }
+    if (!pool.length) {
+      pool = bank.filter(function (item) {
+        return item.parsha === "general";
+      });
+    }
+    var poolIds = pool.map(function (it) { return it.id; });
+    var draw = nextFromDeck(poolIds, deckState, rng);
+    var picked = pool.filter(function (it) { return it.id === draw.id; })[0] || pool[0];
+    var names = root.BB_PARSHA_NAMES || {};
+    var label = names[picked.parsha] || readingTitle(reading);
+    return {
+      question: {
+        subject: "parsha",
+        level: level,
+        prompt: picked.q,
+        choices: shuffle(rng, picked.choices.slice()),
+        answer: picked.answer,
+        explain: picked.explain,
+        parshaId: picked.parsha,
+        weekTitle: readingTitle(reading),
+        chip: label,
+        display: "story",
+        id: picked.id
+      },
+      deck: draw.deck
+    };
+  }
+
+  function generateTranslateFromDeck(level, rng, dirIndex, deckState) {
+    level = clampLevel(level, MAX.translate);
+    var dirs = activeDirs();
+    var index = ((dirIndex % dirs.length) + dirs.length) % dirs.length;
+    var pair = dirs[index];
+    var from = pair[0];
+    var to = pair[1];
+    var hebrew = from === "he" || to === "he";
+    var cap = hebrew && level < MAX.translate ? Math.max(1, level - 1) : level;
+    var vocab = root.BB_VOCAB || [];
+    var pool = vocab.filter(function (word) {
+      return word.level <= cap;
+    });
+    if (pool.length < 3) pool = vocab.filter(function (word) { return word.level <= 1; });
+    var poolIds = pool.map(function (w) { return w.id; });
+    var draw = nextFromDeck(poolIds, deckState, rng);
+    var correct = pool.filter(function (w) { return w.id === draw.id; })[0] || pool[0];
+    var choiceCount = hebrew ? 3 : 4;
+    var avoid = { bird: "dove", dove: "bird" };
+    var used = {};
+    used[correct[to]] = true;
+    var choices = [correct[to]];
+    var guard = 0;
+    while (choices.length < choiceCount && guard < 80) {
+      guard += 1;
+      var other = pool[randInt(rng, 0, pool.length - 1)];
+      if (avoid[correct.id] === other.id) continue;
+      if (!used[other[to]]) {
+        used[other[to]] = true;
+        choices.push(other[to]);
+      }
+    }
+    return {
+      question: {
+        id: "tr-" + correct.id + "-" + from + "-" + to,
+        subject: "translate",
+        level: level,
+        prompt: "Which " + LANG[to] + " word matches this " + LANG[from] + " word?",
+        word: correct[from],
+        wordLang: from,
+        targetLang: to,
+        choices: shuffle(rng, choices),
+        answer: correct[to],
+        explain: correct[from] + " means " + correct.en + ". In " + LANG[to] + " it is " + correct[to] + ".",
+        speak: correct[from],
+        speakLang: from === "ru" ? "ru-RU" : from === "he" ? "he-IL" : "en-US",
+        display: "word",
+        hebrew: hebrew || hasHebrew(correct[from]) || hasHebrew(correct[to])
+      },
+      nextDirIndex: (index + 1) % dirs.length,
+      deck: draw.deck
+    };
+  }
+
+  function freshScoreboard() {
+    var categories = {};
+    SCORE_CATEGORIES.forEach(function (cat) {
+      categories[cat] = { correct: 0, total: 0, streak: 0, bestStreak: 0 };
+    });
+    return { streak: 0, bestStreak: 0, categories: categories };
+  }
+
+  function categoryForBreakQuestion(question) {
+    if (!question) return "math";
+    if (question.subject === "math") return "math";
+    if (question.subject === "parsha") return "parsha";
+    if (question.subject === "words") return "verbal";
+    if (question.subject === "translate") {
+      if (question.targetLang === "he" || question.wordLang === "he") return "hebrew";
+      if (question.targetLang === "ru" || question.wordLang === "ru") return "russian";
+      return "english";
+    }
+    return "math";
+  }
+
+  function recordScore(board, category, isCorrect) {
+    var out = board && typeof board === "object" ? board : freshScoreboard();
+    if (!out.categories) out.categories = freshScoreboard().categories;
+    out.streak = Math.max(0, Number(out.streak) || 0);
+    out.bestStreak = Math.max(out.streak, Number(out.bestStreak) || 0);
+    if (!out.categories[category]) {
+      out.categories[category] = { correct: 0, total: 0, streak: 0, bestStreak: 0 };
+    }
+    var row = out.categories[category];
+    row.total = (Number(row.total) || 0) + 1;
+    if (isCorrect) {
+      out.streak += 1;
+      if (out.streak > out.bestStreak) out.bestStreak = out.streak;
+      row.correct = (Number(row.correct) || 0) + 1;
+      row.streak = (Number(row.streak) || 0) + 1;
+      if (row.streak > (Number(row.bestStreak) || 0)) row.bestStreak = row.streak;
+    } else {
+      out.streak = 0;
+      row.streak = 0;
+    }
+    return out;
+  }
+
+  /* When a child misses a question, never let them retry that same item:
+     append a fresh replacement question for that subject so they still
+     have to earn requiredCorrect right answers to finish. */
+  function handleWrongAnswer(roundState, missedQuestion, makeReplacement) {
+    var next = {
+      questions: (roundState.questions || []).slice(),
+      correctCount: Number(roundState.correctCount) || 0,
+      wrongCount: (Number(roundState.wrongCount) || 0) + 1,
+      requiredCorrect: Number(roundState.requiredCorrect) || 3
+    };
+    if (typeof makeReplacement === "function") {
+      var replacement = makeReplacement(missedQuestion.subject, missedQuestion);
+      if (replacement) next.questions.push(replacement);
+    }
+    return next;
+  }
+
+  function searchContent(query, opts) {
+    opts = opts || {};
+    var q = String(query || "").trim().toLowerCase();
+    var limit = Math.max(1, Math.min(80, Number(opts.limit) || 12));
+    var results = [];
+    var names = root.BB_PARSHA_NAMES || {};
+    var parsha = root.BB_PARSHA_QUESTIONS || [];
+    for (var i = 0; i < parsha.length && results.length < limit; i++) {
+      var p = parsha[i];
+      var pTitle = names[p.parsha] || p.parsha;
+      var hay = (pTitle + " " + p.parsha + " " + p.q + " " + p.answer + " " + (p.explain || "")).toLowerCase();
+      if (!q || hay.indexOf(q) !== -1) {
+        results.push({ type: "parsha", title: pTitle, prompt: p.q, answer: p.answer });
+      }
+    }
+    var vocab = root.BB_VOCAB || [];
+    for (var j = 0; j < vocab.length && results.length < limit; j++) {
+      var w = vocab[j];
+      var vHay = (w.topic + " " + w.en + " " + w.ru + " " + w.he).toLowerCase();
+      if (!q || vHay.indexOf(q) !== -1) {
+        results.push({ type: "vocab", title: w.topic, prompt: w.en + " · " + w.ru, answer: w.he });
+      }
+    }
+    return results;
+  }
+
   root.BBEngine = {
     MAX: MAX,
     JUMP: JUMP,
     SUBJECTS: SUBJECTS,
     DIRS: DIRS,
+    SCORE_KEY: SCORE_KEY,
+    SCORE_CATEGORIES: SCORE_CATEGORIES,
     mulberry32: mulberry32,
     freshKid: freshKid,
     noteAnswer: noteAnswer,
@@ -774,10 +991,18 @@
     generateMath: generateMath,
     generateWords: generateWords,
     generateTranslate: generateTranslate,
+    generateTranslateFromDeck: generateTranslateFromDeck,
     currentReading: currentReading,
     saturdayOnOrAfter: saturdayOnOrAfter,
     iso: iso,
     pickParsha: pickParsha,
+    pickParshaFromDeck: pickParshaFromDeck,
+    nextFromDeck: nextFromDeck,
+    freshScoreboard: freshScoreboard,
+    categoryForBreakQuestion: categoryForBreakQuestion,
+    recordScore: recordScore,
+    handleWrongAnswer: handleWrongAnswer,
+    searchContent: searchContent,
     subjectsForBreak: subjectsForBreak,
     readingFromHebcalItems: readingFromHebcalItems,
     clampLevel: clampLevel,

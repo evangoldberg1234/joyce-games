@@ -102,37 +102,191 @@
 }
 
 .q-prompt {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   font-size: 28px;
   line-height: 1.35;
   color: var(--quest-ink);
 }
 
-/* Word problems run to several sentences. On a cover screen the prompt
-   and all four choices still have to fit without scrolling the card. */
 .q-prompt.q-long {
   font-size: 24px;
 }
 
+.q-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.q-search-toggle {
+  min-height: 40px;
+  border-radius: 999px;
+  border: 2px solid var(--quest-line);
+  background: var(--quest-soft);
+  color: var(--quest-ink);
+  font-size: 15px;
+  font-weight: 700;
+  padding: 6px 12px;
+}
+
+.q-search-drawer {
+  margin: 0 0 10px;
+}
+
+.q-search-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.q-search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 2px solid var(--quest-line);
+  padding: 6px 12px;
+  font-size: 16px;
+  color: var(--quest-ink);
+  background: #fff;
+}
+
+.q-search-clear {
+  min-height: 42px;
+  border-radius: 12px;
+  border: 2px solid var(--quest-line);
+  background: var(--quest-soft);
+  color: var(--quest-ink);
+  font-weight: 700;
+  padding: 6px 10px;
+}
+
+.q-search-results {
+  margin-top: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+  border: 2px solid var(--quest-line);
+  border-radius: 14px;
+  background: #f7fbff;
+  padding: 6px;
+  display: grid;
+  gap: 6px;
+}
+
+.q-search-hit {
+  background: #fff;
+  border: 1px solid #bfd7f4;
+  border-radius: 10px;
+  padding: 6px 10px;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--quest-ink);
+}
+
+.q-search-meta {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--quest-accent);
+  letter-spacing: 0.03em;
+}
+
+.q-search-text {
+  font-weight: 700;
+}
+
+.q-search-ans {
+  font-size: 13px;
+  color: #1f8a4c;
+  font-weight: 700;
+}
+
+.q-search-empty {
+  margin: 4px;
+  font-size: 14px;
+  color: var(--quest-ink);
+}
+
+.q-scoreboard {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  border: 2px solid #bfd7f4;
+  background: #f4faff;
+}
+
+.q-sb-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.q-sb-pill {
+  font-size: 13px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--quest-line);
+  background: #fff;
+  color: var(--quest-ink);
+}
+
+.q-sb-streak {
+  background: #fff3b8;
+}
+
+.q-sb-best {
+  background: #d9f5d0;
+}
+
+.q-sb-cats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.q-sb-cat {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 3px 4px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #c9dff7;
+  color: #3d6494;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.q-sb-cat.has-score {
+  color: var(--quest-ink);
+  border-color: var(--quest-line);
+}
+
 @media (max-width: 520px) {
   .q-prompt {
-    margin-bottom: 10px;
-    font-size: 24px;
+    margin-bottom: 8px;
+    font-size: 22px;
   }
 
   .q-prompt.q-long {
-    font-size: 20px;
-    line-height: 1.3;
+    font-size: 19px;
+    line-height: 1.28;
   }
 
   .q-choices {
-    gap: 10px;
+    gap: 8px;
   }
 
   .q-choice {
-    min-height: 52px;
-    padding: 10px 14px;
-    font-size: 20px;
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: 18px;
   }
 
   .q-choices.q-short {
@@ -140,17 +294,32 @@
   }
 
   .q-choices.q-short .q-choice {
-    padding: 12px;
+    padding: 10px;
   }
 
   .q-choices.q-wordy {
-    gap: 10px;
+    gap: 8px;
   }
 
   .q-choices.q-wordy .q-choice {
-    min-height: 48px;
-    padding: 8px 12px;
-    font-size: 18px;
+    min-height: 44px;
+    padding: 7px 10px;
+    font-size: 17px;
+  }
+
+  .q-scoreboard {
+    margin-top: 8px;
+    padding: 6px 8px;
+  }
+
+  .q-sb-pill {
+    font-size: 12px;
+    padding: 2px 7px;
+  }
+
+  .q-sb-cat {
+    font-size: 11px;
+    padding: 2px 3px;
   }
 }
 
@@ -193,13 +362,13 @@
 }
 
 .q-speak {
-  min-height: 56px;
-  margin: 0 0 12px;
+  min-height: 40px;
+  margin: 0;
   border-radius: 999px;
-  border: 3px solid var(--quest-line);
+  border: 2px solid var(--quest-line);
   background: var(--sun, #ffe14a);
   font-weight: 700;
-  padding: 8px 16px;
+  padding: 6px 14px;
 }
 
 .trail {
@@ -277,7 +446,6 @@
 }
 
 .star-game {
-  /* inline-block, not flex: flex throws away the spaces beside the name span. */
   display: inline-block;
   text-align: center;
   min-height: 56px;
@@ -318,6 +486,10 @@
   .map-grid,
   .q-choices {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .q-sb-cats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
