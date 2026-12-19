@@ -244,6 +244,7 @@ var orbitSrc = fs.readFileSync(path.join(__dirname, "vendor/OrbitControls.js"), 
 assert.ok(orbitSrc.indexOf("./three.module.min.js") !== -1);
 
 var threeModules = [
+  "three/pbr.js",
   "three/materials.js",
   "three/particles3d.js",
   "three/avatar3d.js",
@@ -263,6 +264,18 @@ var engineSrc = fs.readFileSync(path.join(__dirname, "three/engine.js"), "utf8")
 assert.ok(engineSrc.indexOf("OrbitControls") !== -1);
 assert.ok(engineSrc.indexOf("event.preventDefault()") !== -1);
 assert.ok(engineSrc.indexOf("snapshotAvatar") !== -1);
+assert.ok(engineSrc.indexOf("toggleRenderStyle") !== -1);
+assert.ok(engineSrc.indexOf("buildPMREMEnv") !== -1);
+assert.ok(engineSrc.indexOf("FilmicComposer") !== -1);
+assert.ok(html.indexOf('id="style-mode-toggle"') !== -1);
+
+var pbrSrc = fs.readFileSync(path.join(__dirname, "three/pbr.js"), "utf8");
+assert.ok(pbrSrc.indexOf("PMREMGenerator") !== -1);
+assert.ok(pbrSrc.indexOf("acesFilm") !== -1);
+assert.ok(pbrSrc.indexOf("createRealisticWaterMaterial") !== -1);
+
+assert.ok(phoneSrc.indexOf("speechSynthesis") !== -1);
+assert.ok(phoneSrc.indexOf("cancel()") !== -1);
 
 /* Verify all 7 biomes and 3 mini-game templates exist in catalog */
 ["candy", "ocean", "crystal", "forest", "desert", "cloud", "galaxy"].forEach(function (b) {

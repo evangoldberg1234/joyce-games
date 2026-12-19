@@ -1,6 +1,7 @@
 /* Stylized rounded 3D Avatar & Pet builder + procedural animations. */
 import * as THREE from '../vendor/three.module.min.js';
-import { stdMat } from './materials.js';
+import { stdMat, isRealistic } from './materials.js';
+import { createContactShadow } from './pbr.js';
 
 function lookupColor(listName, id, fallback) {
   const cat = window.AUCatalog;
@@ -38,9 +39,9 @@ function makeStarMesh(radius, depth, mat) {
 
 function buildEyes(kind) {
   const group = new THREE.Group();
-  const inkMat = stdMat('#24185c', { roughness: 0.25, metalness: 0.1 });
-  const whiteMat = stdMat('#ffffff', { roughness: 0.15, emissive: '#ffffff', emissiveIntensity: 0.15 });
-  const goldMat = stdMat('#ffe14a', { roughness: 0.25, metalness: 0.25, emissive: '#ffbe0b', emissiveIntensity: 0.28 });
+  const inkMat = stdMat('#24185c', { kind: 'glass', roughness: 0.14, metalness: 0.08 });
+  const whiteMat = stdMat('#ffffff', { kind: 'glass', roughness: 0.08, emissive: '#ffffff', emissiveIntensity: 0.18 });
+  const goldMat = stdMat('#ffe14a', { kind: 'gold', roughness: 0.22, metalness: 0.35, emissive: '#ffbe0b', emissiveIntensity: 0.28 });
 
   const makeEye = (side) => {
     const sx = side === 'left' ? -0.145 : 0.145;
@@ -88,8 +89,8 @@ function buildEyes(kind) {
   group.add(left, right);
 
   if (kind === 'cool') {
-    const shadeMat = stdMat('#1f1942', { roughness: 0.14, metalness: 0.45 });
-    const rimMat = stdMat('#ffe14a', { roughness: 0.3, metalness: 0.3 });
+    const shadeMat = stdMat('#1f1942', { kind: 'glass', roughness: 0.06, metalness: 0.45 });
+    const rimMat = stdMat('#ffe14a', { kind: 'gold', roughness: 0.22, metalness: 0.5 });
     const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.04), shadeMat);
     lensL.position.set(-0.145, 0.04, 0.37);
     const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.04), shadeMat);
@@ -128,7 +129,7 @@ function buildEyes(kind) {
 function buildHair(style, hairColor) {
   const group = new THREE.Group();
   if (style === 'bald') return group;
-  const mat = stdMat(hairColor, { roughness: 0.52, metalness: 0.04 });
+  const mat = stdMat(hairColor, { kind: 'hair', roughness: 0.48, metalness: 0.04 });
 
   // Base cap on top & back of head (leaves the entire face open and expressive!)
   const cap = new THREE.Mesh(
@@ -246,7 +247,7 @@ function buildHat(kind, clothColor) {
   if (!kind || kind === 'none') return group;
 
   if (kind === 'crown') {
-    const goldMat = stdMat('#ffd23f', { roughness: 0.22, metalness: 0.55, emissive: '#ff9f1c', emissiveIntensity: 0.15 });
+    const goldMat = stdMat('#ffd23f', { kind: 'gold', roughness: 0.2, metalness: 0.85, emissive: '#ff9f1c', emissiveIntensity: 0.12 });
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.13, 18), goldMat);
     band.position.y = 0.42;
     group.add(band);
@@ -256,12 +257,12 @@ function buildHat(kind, clothColor) {
       const tip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 8), goldMat);
       tip.position.set(Math.cos(a) * 0.2, 0.53, Math.sin(a) * 0.2);
       group.add(tip);
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), stdMat(gems[i], { roughness: 0.15, metalness: 0.2, emissive: gems[i], emissiveIntensity: 0.25 }));
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), stdMat(gems[i], { kind: 'gem', roughness: 0.1, metalness: 0.15, emissive: gems[i], emissiveIntensity: 0.25 }));
       gem.position.set(Math.cos(a) * 0.23, 0.43, Math.sin(a) * 0.23);
       group.add(gem);
     }
   } else if (kind === 'bow') {
-    const bowMat = stdMat('#ff5d8f', { roughness: 0.4 });
+    const bowMat = stdMat('#ff5d8f', { kind: 'fabric', roughness: 0.5 });
     const loopL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), bowMat);
     loopL.scale.set(1.3, 0.78, 0.55);
     loopL.position.set(-0.15, 0.43, 0.12);
@@ -354,8 +355,8 @@ function buildPet(kind) {
     dragon: '#4cd97b',
     owl: '#8d6bd6'
   };
-  const bodyMat = stdMat(colors[kind] || '#ffb07c', { roughness: 0.55 });
-  const bellyMat = stdMat('#fff7e8', { roughness: 0.65 });
+  const bodyMat = stdMat(colors[kind] || '#ffb07c', { kind: 'fabric', roughness: 0.72 });
+  const bellyMat = stdMat('#fff7e8', { kind: 'fabric', roughness: 0.8 });
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 14), bodyMat);
   body.scale.set(1, 0.92, 1.05);
@@ -446,11 +447,11 @@ export function createAvatar3D(spec = {}, opts = {}) {
   const rig = new THREE.Group();
   root.add(rig);
 
-  const skinMat = stdMat(skinColor, { roughness: 0.58 });
-  const clothMat = stdMat(clothColor, { roughness: 0.52 });
-  const shoeMat = stdMat('#2c225a', { roughness: 0.45 });
-  const accentMat = stdMat('#fffdf8', { roughness: 0.45 });
-  const goldMat = stdMat('#ffe14a', { roughness: 0.3, metalness: 0.35 });
+  const skinMat = stdMat(skinColor, { kind: 'skin', roughness: 0.58 });
+  const clothMat = stdMat(clothColor, { kind: spec.outfit === 'spacesuit' ? 'metal' : 'fabric', roughness: 0.52 });
+  const shoeMat = stdMat('#2c225a', { kind: 'leather', roughness: 0.42 });
+  const accentMat = stdMat('#fffdf8', { kind: 'fabric', roughness: 0.45 });
+  const goldMat = stdMat('#ffe14a', { kind: 'gold', roughness: 0.25, metalness: 0.65 });
 
   // Torso group
   const torso = new THREE.Group();
@@ -513,7 +514,7 @@ export function createAvatar3D(spec = {}, opts = {}) {
     if (outfit === 'cape') {
       const capePivot = new THREE.Group();
       capePivot.position.set(0, 0.22, -0.2);
-      const capeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.04), stdMat('#ff5d8f', { roughness: 0.5 }));
+      const capeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.04), stdMat('#ff5d8f', { kind: 'fabric', roughness: 0.6 }));
       capeMesh.position.set(0, -0.28, -0.04);
       capeMesh.rotation.x = 0.2;
       capePivot.add(capeMesh);
@@ -589,6 +590,13 @@ export function createAvatar3D(spec = {}, opts = {}) {
 
   enableShadows(root);
 
+  // Soft ground contact shadow disc in Realistic Mode
+  let contactShadow = null;
+  if (isRealistic() && !opts.noShadowDisc) {
+    contactShadow = createContactShadow(0.56, 0.85);
+    root.add(contactShadow);
+  }
+
   root.userData.rig = rig;
   root.userData.head = head;
   root.userData.torso = torso;
@@ -597,6 +605,7 @@ export function createAvatar3D(spec = {}, opts = {}) {
   root.userData.leftLeg = leftLeg;
   root.userData.rightLeg = rightLeg;
   root.userData.pet = pet;
+  root.userData.contactShadow = contactShadow;
   root.userData.blinkTargets = face.userData.blinkTargets || [];
   root.userData.emote = null;
   root.userData.emoteTime = 0;
@@ -710,5 +719,13 @@ export function animateAvatar3D(avatar, dt, time, opts = {}) {
     const baseY = u.pet.userData.floatY || 0;
     u.pet.position.y = baseY + Math.abs(Math.sin(time * 3.8)) * (baseY > 0 ? 0.18 : 0.12);
     u.pet.rotation.y = Math.sin(time * 1.6) * 0.25;
+  }
+
+  // Contact shadow subtly shrinks & softens when leaping
+  if (u.contactShadow) {
+    const lift = Math.max(0, avatar.position.y + u.rig.position.y);
+    const s = Math.max(0.45, 1.0 - lift * 0.25);
+    u.contactShadow.scale.setScalar(s);
+    u.contactShadow.material.opacity = Math.max(0.18, 0.85 - lift * 0.35);
   }
 }

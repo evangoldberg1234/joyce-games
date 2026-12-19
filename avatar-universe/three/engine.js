@@ -1,7 +1,17 @@
-/* Full-screen Three.js 3D Toybox Engine for JOYCE'S WORLD. */
+/* Full-screen Three.js 3D Toybox Engine for JOYCE'S WORLD with Realistic PBR & Classic modes. */
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { BIOME_SKIES, buildSkyDome, buildClouds, buildStarfield, stdMat } from './materials.js';
+import {
+  buildSkyDome,
+  buildClouds,
+  buildStarfield,
+  stdMat,
+  getRenderStyle,
+  isRealistic,
+  setRenderStyle,
+  getSkyPalette
+} from './materials.js';
+import { buildPMREMEnv, FilmicComposer } from './pbr.js';
 import { ParticleSystem } from './particles3d.js';
 import { createAvatar3D, animateAvatar3D, triggerAvatarEmote } from './avatar3d.js';
 import { buildHouseDiorama, cellOf, cellCenter, ROOM_W, ROOM_D } from './furniture3d.js';
@@ -14,6 +24,7 @@ class JoyceWorldEngine {
     this.scene = new THREE.Scene();
     this.clock = new THREE.Clock();
     this.elapsed = 0;
+    this.renderStyle = getRenderStyle();
 
     // Renderer tuned for iPad Safari WebGL2/WebGL1 + smooth 60fps
     this.renderer = new THREE.WebGLRenderer({
@@ -29,10 +40,15 @@ class JoyceWorldEngine {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = this.renderStyle === 'realistic' ? 1.04 : 1.08;
+
+    // Lightweight filmic post-processing (safe automatic fallback if WebGL RT fails)
+    this.composer = new FilmicComposer(this.renderer);
+    this.composer.enabled = this.renderStyle === 'realistic';
+    this.composer.resize(window.innerWidth, window.innerHeight);
 
     // Camera
-    this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 180);
+    this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 200);
     this.camera.position.set(0, 3.2, 6.2);
 
     // Smooth damped OrbitControls
@@ -47,29 +63,31 @@ class JoyceWorldEngine {
     this.controls.maxPolarAngle = Math.PI * 0.485;
     this.controls.minPolarAngle = 0.16;
 
-    // Lighting rig: warm directional sun + pastel hemisphere fill + soft rim light
+    // Lighting rig: warm golden-daylight sun + sky/ground bounce + subtle rim
     this.hemiLight = new THREE.HemisphereLight('#e6f4ff', '#89c48d', 0.92);
     this.scene.add(this.hemiLight);
 
+    const maxTex = (this.renderer.capabilities && this.renderer.capabilities.maxTextureSize) || 2048;
+    const shadowRes = maxTex >= 4096 ? 2048 : 1024;
     this.sunLight = new THREE.DirectionalLight('#fff5da', 1.48);
-    this.sunLight.position.set(11, 18, 12);
+    this.sunLight.position.set(11, 16, 13);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 48;
-    const sc = 14;
+    this.sunLight.shadow.camera.far = 52;
+    const sc = 13.5;
     this.sunLight.shadow.camera.left = -sc;
     this.sunLight.shadow.camera.right = sc;
     this.sunLight.shadow.camera.top = sc;
     this.sunLight.shadow.camera.bottom = -sc;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.028;
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight('#ffd4f6', 0.48);
     this.rimLight.position.set(-10, 7, -12);
     this.scene.add(this.rimLight);
 
-    // Persistent scene containers
     this.envGroup = new THREE.Group();
     this.worldGroup = new THREE.Group();
     this.scene.add(this.envGroup, this.worldGroup);
@@ -83,6 +101,8 @@ class JoyceWorldEngine {
     this.clouds = null;
     this.starfield = null;
     this.skyDome = null;
+    this.currentSunDir = new THREE.Vector3(0.5, 0.52, 0.68).normalize();
+    this._lastView = null;
 
     // Active mode entities
     this.avatarEntity = null;
@@ -176,6 +196,54 @@ class JoyceWorldEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    if (this.composer) this.composer.resize(w, h);
+  }
+
+  getRenderStyle() {
+    return this.renderStyle;
+  }
+
+  toggleRenderStyle() {
+    return this.setRenderStyle(this.renderStyle === 'realistic' ? 'classic' : 'realistic');
+  }
+
+  setRenderStyle(nextStyle) {
+    const mode = setRenderStyle(nextStyle);
+    this.renderStyle = mode;
+    const real = mode === 'realistic';
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = real ? 1.04 : 1.08;
+    if (this.composer) {
+      this.composer.enabled = real;
+      if (real) {
+        const sz = new THREE.Vector2();
+        this.renderer.getSize(sz);
+        this.composer.resize(Math.max(1, sz.x), Math.max(1, sz.y));
+      }
+    }
+    this.envKey = '';
+    // Rebuild active view preserving camera pose & walker position
+    const savedPos = this.camera.position.clone();
+    const savedTgt = this.controls.target.clone();
+    const v = this._lastView;
+    if (v && this.subMode !== 'play') {
+      if (v.kind === 'people') {
+        this.showAvatarStudio(v.avatarSpec, { resetCam: false });
+      } else if (v.kind === 'houses') {
+        this.showHouse(v.house, v.allAvatars, Object.assign({}, v.opts, { keepMode: true, resetCam: false }));
+      } else if (v.kind === 'planets') {
+        this.showPlanet(v.planet, v.allHouses, v.allAvatars, Object.assign({}, v.opts, { keepMode: true, resetCam: false }));
+      } else if (v.kind === 'gamePreview') {
+        this.showGamePreview(v.gameSpec, v.avatarData, v.planetData, v.allHouses, v.allAvatars);
+      }
+      this.camera.position.copy(savedPos);
+      this.controls.target.copy(savedTgt);
+      this.controls.update();
+    } else if (this.envBiomeLast) {
+      this._setEnvironment(this.envBiomeLast, this.envStarsLast);
+    }
+    window.dispatchEvent(new CustomEvent('au-render-style-change', { detail: { style: mode } }));
+    return mode;
   }
 
   setDrawerOpen(open) {
@@ -212,31 +280,59 @@ class JoyceWorldEngine {
   }
 
   _setEnvironment(biomeKey, withStars = true) {
-    const key = `${biomeKey}:${withStars ? 1 : 0}`;
+    const real = isRealistic();
+    const key = `${biomeKey}:${withStars ? 1 : 0}:${real ? 'R' : 'C'}`;
     if (this.envKey === key) return;
     this.envKey = key;
+    this.envBiomeLast = biomeKey;
+    this.envStarsLast = withStars;
     this._clearGroup(this.envGroup);
 
-    const pal = BIOME_SKIES[biomeKey] || BIOME_SKIES.studio;
+    const pal = getSkyPalette(biomeKey);
+    const isNight = !!pal.isNight || biomeKey === 'galaxy';
+    const sunDirArr = pal.sunDir || [0.5, 0.52, 0.68];
+    this.currentSunDir.set(sunDirArr[0], sunDirArr[1], sunDirArr[2]).normalize();
+
     this.scene.background = new THREE.Color(pal.mid);
-    this.scene.fog = new THREE.FogExp2(pal.fog, biomeKey === 'galaxy' ? 0.008 : 0.011);
+    this.scene.fog = new THREE.FogExp2(pal.fog, real ? (pal.fogDensity || 0.0085) : (biomeKey === 'galaxy' ? 0.008 : 0.011));
+
     this.sunLight.color.set(pal.sun);
+    this.sunLight.position.copy(this.currentSunDir).multiplyScalar(22);
+    this.sunLight.intensity = real ? (isNight ? 1.45 : 2.95) : 1.48;
     this.hemiLight.color.set(pal.hemiSky);
     this.hemiLight.groundColor.set(pal.hemiGround);
+    this.hemiLight.intensity = real ? (isNight ? 0.36 : 0.42) : 0.92;
+    this.rimLight.color.set(real ? (isNight ? '#8ba8ff' : '#a8c8f0') : '#ffd4f6');
+    this.rimLight.intensity = real ? (isNight ? 0.32 : 0.18) : 0.48;
 
-    this.skyDome = buildSkyDome(pal, biomeKey === 'galaxy' || withStars);
+    // Procedural PMREM reflections in Realistic Mode
+    if (real) {
+      const envTex = buildPMREMEnv(this.renderer, biomeKey, pal);
+      this.scene.environment = envTex || null;
+      if (this.composer) {
+        this.composer.setMood(isNight, isNight ? 1.08 : (biomeKey === 'cloud' ? 0.82 : 0.88));
+      }
+    } else {
+      this.scene.environment = null;
+    }
+
+    this.skyDome = buildSkyDome(pal, biomeKey === 'galaxy' || withStars, {
+      sunDir: this.currentSunDir,
+      isNight,
+      cloudAmount: pal.cloudAmount
+    });
     this.envGroup.add(this.skyDome);
 
     if (biomeKey !== 'galaxy') {
-      const cloudCol = biomeKey === 'candy' ? '#fff0f8' : biomeKey === 'desert' ? '#fff4dd' : '#ffffff';
-      this.clouds = buildClouds(7, cloudCol, 28, 10.5);
+      const cloudCol = biomeKey === 'candy' ? (real ? '#fff0f2' : '#fff0f8') : biomeKey === 'desert' ? '#fff4dd' : '#ffffff';
+      this.clouds = buildClouds(real ? 6 : 7, cloudCol, real ? 32 : 28, real ? 11.8 : 10.5);
       this.envGroup.add(this.clouds);
     } else {
       this.clouds = null;
     }
 
     if (withStars || biomeKey === 'galaxy' || biomeKey === 'crystal') {
-      this.starfield = buildStarfield(biomeKey === 'galaxy' ? 280 : 120, 54);
+      this.starfield = buildStarfield(biomeKey === 'galaxy' ? 320 : (real && !isNight ? 40 : 120), 54);
       this.envGroup.add(this.starfield);
     } else {
       this.starfield = null;
@@ -250,12 +346,13 @@ class JoyceWorldEngine {
 
   resetCamera() {
     const off = this._drawerYOffset();
+    const narrow = window.innerWidth <= 520;
     if (this.mode === 'people') {
-      this._flyTo(new THREE.Vector3(0.4, 2.05, 4.4), new THREE.Vector3(0, 0.92 + off, 0));
+      this._flyTo(new THREE.Vector3(0.4, 2.05, narrow ? 5.2 : 4.4), new THREE.Vector3(0, 0.92 + off, 0));
     } else if (this.mode === 'houses') {
-      this._flyTo(new THREE.Vector3(6.8, 7.2, 8.6), new THREE.Vector3(0, 0.75 + off, 0));
+      this._flyTo(new THREE.Vector3(6.8, 7.2, narrow ? 11.4 : 8.6), new THREE.Vector3(0, 0.75 + off, 0));
     } else if (this.mode === 'planets') {
-      this._flyTo(new THREE.Vector3(0, 10.5, 19.5), new THREE.Vector3(0, 0.5 + off, 0));
+      this._flyTo(new THREE.Vector3(0, narrow ? 12.2 : 10.5, narrow ? 25.5 : 19.5), new THREE.Vector3(0, 0.5 + off, 0));
     } else if (this.mode === 'games') {
       this._flyTo(new THREE.Vector3(0, 8.2, 16.2), new THREE.Vector3(0, 0.6 + off, 0));
     }
@@ -263,6 +360,7 @@ class JoyceWorldEngine {
 
   /* ---- MODE 1: AVATAR STUDIO (PEOPLE) ---- */
   showAvatarStudio(avatarSpec, opts = {}) {
+    this._lastView = { kind: 'people', avatarSpec };
     const wasPeople = this.mode === 'people';
     this.mode = 'people';
     this.subMode = 'look';
@@ -278,23 +376,24 @@ class JoyceWorldEngine {
     this._setEnvironment('studio', true);
     this._clearGroup(this.worldGroup);
 
-    // Glowing pastel turntable pedestal
+    // Polished marble/stone turntable pedestal in Realistic Mode, pastel toybox in Classic
+    const real = isRealistic();
     const stage = new THREE.Group();
     const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.55, 1.75, 0.34, 36),
-      stdMat('#fffdf8', { roughness: 0.35 })
+      new THREE.CylinderGeometry(1.55, 1.75, 0.34, 40),
+      stdMat(real ? '#e8e4dc' : '#fffdf8', { kind: real ? 'stone' : '', repeat: [2, 1], roughness: real ? 0.32 : 0.35 })
     );
     disc.position.y = -0.17;
     disc.receiveShadow = true;
     const trimRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.62, 0.08, 12, 42),
-      stdMat('#a97bff', { roughness: 0.3, emissive: '#7b4bff', emissiveIntensity: 0.25 })
+      new THREE.TorusGeometry(1.62, 0.075, 14, 48),
+      stdMat(real ? '#d8b664' : '#a97bff', { kind: real ? 'gold' : '', roughness: 0.25, emissive: real ? '#d8a644' : '#7b4bff', emissiveIntensity: real ? 0.14 : 0.25 })
     );
     trimRing.rotation.x = Math.PI / 2;
     trimRing.position.y = -0.02;
     const rugPad = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.22, 1.22, 0.03, 32),
-      stdMat('#ffe0f2', { roughness: 0.75 })
+      new THREE.CylinderGeometry(1.22, 1.22, 0.03, 36),
+      stdMat(real ? '#c9b4c4' : '#ffe0f2', { kind: real ? 'rug' : '', accent: '#e8d090', roughness: 0.85 })
     );
     rugPad.position.y = 0.015;
     rugPad.receiveShadow = true;
@@ -338,6 +437,7 @@ class JoyceWorldEngine {
 
   /* ---- MODE 2: 3D HOUSE BUILDER & WALK-IN INTERIOR ---- */
   showHouse(house, allAvatars, opts = {}) {
+    this._lastView = { kind: 'houses', house, allAvatars, opts };
     const wasHouses = this.mode === 'houses';
     const keepWalk = wasHouses && this.subMode === 'walk' && opts.walk !== false;
     this.mode = 'houses';
@@ -404,6 +504,7 @@ class JoyceWorldEngine {
 
   /* ---- MODE 3: 3D PLANET EXPLORER & POPULATOR ---- */
   showPlanet(planet, allHouses, allAvatars, opts = {}) {
+    this._lastView = { kind: 'planets', planet, allHouses, allAvatars, opts };
     const wasPlanets = this.mode === 'planets';
     const keepWalk = wasPlanets && this.subMode === 'walk' && opts.walk !== false;
     this.mode = 'planets';
@@ -467,6 +568,7 @@ class JoyceWorldEngine {
 
   /* ---- MODE 4: 3D MINI-GAMES ---- */
   showGamePreview(gameSpec, avatarData, planetData, allHouses, allAvatars) {
+    this._lastView = { kind: 'gamePreview', gameSpec, avatarData, planetData, allHouses, allAvatars };
     const wasGames = this.mode === 'games' && this.subMode !== 'play';
     this.mode = 'games';
     this.subMode = 'look';
@@ -582,7 +684,11 @@ class JoyceWorldEngine {
       const url = this.canvas.toDataURL('image/jpeg', 0.82);
       this.renderer.setPixelRatio(prevRatio);
       this.renderer.setSize(prevSize.x, prevSize.y, false);
-      this.renderer.render(this.scene, this.camera);
+      if (this.composer && this.composer.enabled) {
+        this.composer.render(this.scene, this.camera);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       return url;
     } catch (err) {
       return this.captureSnapshot(size);
@@ -591,7 +697,11 @@ class JoyceWorldEngine {
 
   captureSnapshot(size = 256) {
     try {
-      this.renderer.render(this.scene, this.camera);
+      if (this.composer && this.composer.enabled) {
+        this.composer.render(this.scene, this.camera);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       const src = this.canvas;
       const side = Math.min(src.width, src.height);
       const sx = (src.width - side) / 2;
@@ -742,6 +852,13 @@ class JoyceWorldEngine {
     this.elapsed += dt;
     const t = this.elapsed;
 
+    // Animate realistic atmospheric sky dome clouds & sun glow
+    if (this.skyDome && this.skyDome.userData && this.skyDome.userData.isRealisticSky) {
+      const u = this.skyDome.material.uniforms;
+      u.uTime.value = t;
+      u.uSunDir.value.copy(this.currentSunDir);
+    }
+
     // Drift clouds gently
     if (this.clouds) {
       for (const c of this.clouds.children) {
@@ -754,6 +871,19 @@ class JoyceWorldEngine {
     if (this.starfield) {
       this.starfield.rotation.y += dt * 0.014;
     }
+
+    // Subtle wind sway on trees/bushes & animated water shader uniforms
+    this.worldGroup.traverse((obj) => {
+      if (obj.userData.sway) {
+        const ph = obj.userData.swayPhase || 0;
+        obj.rotation.z = Math.sin(t * 1.15 + ph) * 0.032;
+        obj.rotation.x = Math.cos(t * 0.85 + ph * 1.3) * 0.022;
+      }
+      if (obj.userData.isShaderWater && obj.material && obj.material.uniforms) {
+        obj.material.uniforms.uTime.value = t;
+        obj.material.uniforms.uSunDir.value.copy(this.currentSunDir);
+      }
+    });
 
     // Mode animations
     if (this.mode === 'people' && this.avatarEntity) {
@@ -801,9 +931,9 @@ class JoyceWorldEngine {
       for (const p of this.planetData.placedPeople) {
         animateAvatar3D(p, dt, t);
       }
-      // Subtle ocean water shimmer
+      // Subtle ocean water shimmer (classic mode fallback)
       this.planetData.group.traverse((obj) => {
-        if (obj.userData.isWater) {
+        if (obj.userData.isWater && !obj.userData.isShaderWater) {
           obj.position.y = -0.35 + Math.sin(t * 2.1) * 0.045;
         } else if (obj.userData.isFoam) {
           const s = 1 + Math.sin(t * 2.1) * 0.012;
@@ -848,7 +978,11 @@ class JoyceWorldEngine {
     }
 
     this.particles.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer && this.composer.enabled) {
+      this.composer.render(this.scene, this.camera);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 }
 
