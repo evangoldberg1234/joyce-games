@@ -1120,9 +1120,11 @@ body.game.universe #joyce-chrome #style-level {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
   background: radial-gradient(circle at 30% 20%, #8c6eff, #3b248c 60%, #1d1148);
   color: #ffffff;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .au-call-body {
@@ -1130,7 +1132,7 @@ body.game.universe #joyce-chrome #style-level {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
 }
 
@@ -1222,18 +1224,20 @@ body.game.universe #joyce-chrome #style-level {
   box-shadow: 0 0 0 10px rgba(255, 225, 74, 0.42), 0 0 0 22px rgba(73, 214, 255, 0.28), 0 18px 36px rgba(0, 0, 0, 0.35);
 }
 
+.au-call-talks,
 .au-call-emotes {
   justify-content: center;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
+.au-talk-btn,
 .au-emote-btn {
   background: rgba(255, 255, 255, 0.94);
   border-radius: 999px;
 }
 
 .au-call .au-modal-bar {
-  margin-top: 16px;
+  margin-top: 10px;
   background: transparent;
   border: 0;
   justify-content: center;
@@ -1521,4 +1525,35 @@ body.game.universe #joyce-chrome #style-level {
     gap: 7px;
     padding: 5px 8px 5px 12px;
   }
+  .au-call {
+    justify-content: flex-start;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .au-call-stage {
+    width: 132px;
+    height: 132px;
+  }
+  .au-call-art {
+    width: 108px;
+    height: 108px;
+  }
+  .au-call .au-modal-title { font-size: 20px; }
+  .au-call-bubble { font-size: 15px; padding: 8px 12px; }
+  .au-hangup { min-height: 46px; }
+}
+
+@media (max-height: 800px) {
+  .au-call {
+    justify-content: flex-start;
+  }
+  .au-call-stage {
+    width: 148px;
+    height: 148px;
+  }
+  .au-call-art {
+    width: 118px;
+    height: 118px;
+  }
+  .au-call .au-modal-title { font-size: 22px; }
 }

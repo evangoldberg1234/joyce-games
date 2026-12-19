@@ -276,6 +276,10 @@ assert.ok(pbrSrc.indexOf("createRealisticWaterMaterial") !== -1);
 
 assert.ok(phoneSrc.indexOf("speechSynthesis") !== -1);
 assert.ok(phoneSrc.indexOf("cancel()") !== -1);
+assert.ok(html.indexOf("phone-voice.js") !== -1);
+assert.ok(phoneSrc.indexOf("utter.lang") !== -1);
+assert.ok(phoneSrc.indexOf("unlockSpeech") !== -1);
+assert.ok(phoneSrc.indexOf("en-ZA") !== -1 || fs.readFileSync(path.join(__dirname, "phone-voice.js"), "utf8").indexOf("en-ZA") !== -1);
 
 /* Verify all 7 biomes and 3 mini-game templates exist in catalog */
 ["candy", "ocean", "crystal", "forest", "desert", "cloud", "galaxy"].forEach(function (b) {
