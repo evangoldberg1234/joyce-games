@@ -15,10 +15,13 @@ ORDER.forEach(function (id, index) {
   if (index === 0 || index === 3) {
     var miss = guess.answer(state, false);
     assert.strictEqual(miss.earned, false);
+    assert.strictEqual(miss.advance, true, id + " advances on miss (no redo)");
     assert.strictEqual(miss.say, "Try again");
+    assert.strictEqual(guess.answer(state, true).ignore, true, id + " missed round cannot be redone");
+    guess.nextQuestion(state);
   }
   var got = guess.answer(state, true);
-  assert.strictEqual(got.earned, true, id + " still awards after a miss");
+  assert.strictEqual(got.earned, true, id + " awards on a fresh question");
   var extra = guess.answer(state, true);
   assert.strictEqual(extra.ignore, true, id + " is not awarded twice");
   assert.strictEqual(extra.earned, false);
@@ -45,8 +48,15 @@ assert.ok(fs.existsSync(path.join(root, "avatar-universe/vendor/OrbitControls.js
 var html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 assert.ok(html.indexOf('id="bernie-3d-canvas"') !== -1, "3D canvas element present");
 assert.ok(html.indexOf('src="three/engine.js"') !== -1, "3D engine module loaded");
+assert.ok(html.indexOf('src="../shared/scoreboard.js"') !== -1, "scoreboard module loaded");
 assert.strictEqual(html.indexOf("http://"), -1, "no external http URLs in loader/index.html");
 assert.strictEqual(html.indexOf("https://"), -1, "no external https URLs in loader/index.html");
+
+var sbSrc = fs.readFileSync(path.join(__dirname, "../shared/scoreboard.js"), "utf8");
+assert.strictEqual(sbSrc.indexOf("http://"), -1, "scoreboard has no http URLs");
+assert.strictEqual(sbSrc.indexOf("https://"), -1, "scoreboard has no https URLs");
+assert.strictEqual(sbSrc.indexOf("AudioContext"), -1, "scoreboard never creates AudioContext");
+assert.strictEqual(sbSrc.indexOf("speechSynthesis"), -1, "scoreboard never calls speechSynthesis");
 
 /* All 3D modules exist, stay offline/self-contained, and never autoplay audio */
 var threeModules = [

@@ -1,6 +1,8 @@
 /* Build-a-vehicle by finding the next real part.
-   Tap a photo of the part. In 3D mode it snaps onto the Three.js loader with particles;
-   in 2D fallback mode it flies to its board spot. Dragging is not required. */
+   Tap a photo or picture tile. In 3D mode earned parts snap onto the Three.js loader;
+   in 2D fallback mode they fly to their board spot.
+   Wrong answers show brief feedback, record on the persistent scoreboard (streak resets),
+   and immediately advance to a fresh non-repeating question (no redo). */
 (function (root) {
   function el(tag, className) {
     var node = document.createElement(tag);
@@ -30,6 +32,18 @@
     return btn;
   }
 
+  function makeScoreChip(kind, icon, initial) {
+    var item = el("span", "sb-item sb-" + kind);
+    var mark = el("span", "sb-icon");
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = icon;
+    var val = el("span", "sb-val sb-" + kind + "-val");
+    val.textContent = String(initial || 0);
+    item.appendChild(mark);
+    item.appendChild(val);
+    return item;
+  }
+
   function start(opts) {
     var vehicle = opts.vehicle;
     var questions = opts.questions;
@@ -47,10 +61,32 @@
     var gestureX = null;
     var gestureY = null;
     var guess = root.BernieGuess.createState();
+    var scoreboard = opts.scoreboard || (
+      root.BernieScoreboard && root.BernieScoreboard.createScoreboard
+        ? root.BernieScoreboard.createScoreboard({ storage: opts.storage })
+        : null
+    );
+    var deck = questions && questions.createDeck
+      ? questions.createDeck({ category: "all", storage: opts.storage })
+      : null;
     var engine3d = null;
+    var advanceTimer = 0;
 
     var wrap = el("div", "build");
+
+    var scoreboardEl = el("div", "scoreboard");
+    scoreboardEl.setAttribute("role", "status");
+    scoreboardEl.setAttribute("aria-live", "polite");
+    var sbCorrect = makeScoreChip("correct", "✅", 0);
+    var sbStreak = makeScoreChip("streak", "🔥", 0);
+    var sbTotal = makeScoreChip("total", "🎯", 0);
+    scoreboardEl.appendChild(sbCorrect);
+    scoreboardEl.appendChild(sbStreak);
+    scoreboardEl.appendChild(sbTotal);
+
     var hud = el("div", "hud");
+    var catChip = el("span", "cat-chip");
+    catChip.hidden = true;
     var word = el("p", "prompt-word");
     var speaker = el("button", "speaker");
     speaker.type = "button";
@@ -58,6 +94,7 @@
     speaker.setAttribute("aria-label", "Hear it");
     var pips = el("div", "pips");
     pips.setAttribute("aria-hidden", "true");
+    hud.appendChild(catChip);
     hud.appendChild(word);
     hud.appendChild(speaker);
     hud.appendChild(pips);
@@ -69,6 +106,7 @@
     var startBtn = iconButton("start-go", "▶", "Start");
     var pendingRound = null;
 
+    wrap.appendChild(scoreboardEl);
     wrap.appendChild(hud);
     wrap.appendChild(note);
     wrap.appendChild(art);
@@ -78,6 +116,43 @@
     opts.mount.appendChild(wrap);
 
     var board = null;
+
+    function nextUnplacedIndex(extraId) {
+      var order = questions.order;
+      var i;
+      for (i = 0; i < order.length; i++) {
+        var id = order[i].id;
+        if (id === extraId) continue;
+        if (placed.indexOf(id) === -1) return i;
+      }
+      return -1;
+    }
+
+    function paintScoreboard() {
+      var cat = round && round.category ? round.category : "loader";
+      var snap = scoreboard ? scoreboard.getStats(cat) : {
+        overall: { correct: 0, total: 0, streak: 0, bestStreak: 0 },
+        category: { correct: 0, total: 0, streak: 0, bestStreak: 0 }
+      };
+      var overall = snap.overall;
+      var catStats = snap.category || { correct: 0, total: 0, streak: 0, bestStreak: 0 };
+      var cVal = sbCorrect.querySelector(".sb-correct-val");
+      var sVal = sbStreak.querySelector(".sb-streak-val");
+      var tVal = sbTotal.querySelector(".sb-total-val");
+      if (cVal) cVal.textContent = String(overall.correct);
+      if (sVal) sVal.textContent = String(overall.streak);
+      if (tVal) tVal.textContent = String(overall.total);
+      scoreboardEl.dataset.correct = String(overall.correct);
+      scoreboardEl.dataset.streak = String(overall.streak);
+      scoreboardEl.dataset.total = String(overall.total);
+      scoreboardEl.dataset.category = cat;
+      scoreboardEl.dataset.catCorrect = String(catStats.correct);
+      scoreboardEl.dataset.catTotal = String(catStats.total);
+      scoreboardEl.setAttribute(
+        "aria-label",
+        overall.correct + " correct, " + overall.streak + " streak, " + overall.total + " answered"
+      );
+    }
 
     function bit(part) {
       var img = el("img", "bit");
@@ -114,11 +189,16 @@
       }
     }
 
+    function activeTargetPartId() {
+      if (!started || !round) return "";
+      return round.targetPartId || (round.category === "loader" ? round.answer : "");
+    }
+
     function paintVehicle(justPlacedId) {
       if (engine3d) {
         engine3d.updateBuild({
           placed: placed.slice(),
-          targetId: started && round ? round.answer : "",
+          targetId: activeTargetPartId(),
           justPlacedId: justPlacedId || ""
         });
       }
@@ -148,7 +228,7 @@
       wrap.classList.add("is-3d");
       engine3d.enterBuildMode({
         placed: placed.slice(),
-        targetId: started && round ? round.answer : "",
+        targetId: activeTargetPartId(),
         quizActive: started
       });
     }
@@ -188,22 +268,34 @@
         var btn = el("button", "choice");
         btn.type = "button";
         btn.dataset.id = choice.id;
-        btn.setAttribute("aria-label", choice.name);
-        var img = el("img", "choice-photo");
-        img.src = "img/tile-" + choice.id + ".webp";
-        img.alt = "";
-        img.draggable = false;
-        btn.appendChild(img);
-        if (choice.id === "front-wheel" || choice.id === "rear-wheel") {
-          var tag = el("span", "wheel-tag");
-          tag.setAttribute("aria-hidden", "true");
-          tag.textContent = choice.id === "front-wheel" ? "F" : "R";
-          btn.appendChild(tag);
+        btn.setAttribute("aria-label", choice.label || choice.name);
+        if (choice.svg) {
+          btn.classList.add("svg-choice");
+          var svgImg = el("img", "choice-photo choice-svg");
+          svgImg.src = choice.svg;
+          svgImg.alt = "";
+          svgImg.draggable = false;
+          btn.appendChild(svgImg);
+        } else if (choice.emoji) {
+          btn.classList.add("pic");
+          var emo = el("span", "choice-emoji");
+          emo.setAttribute("aria-hidden", "true");
+          emo.textContent = choice.emoji;
+          btn.appendChild(emo);
+        } else {
+          var img = el("img", "choice-photo");
+          img.src = "img/tile-" + choice.id + ".webp";
+          img.alt = "";
+          img.draggable = false;
+          btn.appendChild(img);
+          if (choice.id === "front-wheel" || choice.id === "rear-wheel") {
+            var tag = el("span", "wheel-tag");
+            tag.setAttribute("aria-hidden", "true");
+            tag.textContent = choice.id === "front-wheel" ? "F" : "R";
+            btn.appendChild(tag);
+          }
         }
         btn.addEventListener("click", function (event) {
-          /* A tap that disables this tile can fall through onto the neighbor.
-             Ignore that second hit when it is the same spot. A real tap on
-             the other tile has a different point, so it still counts. */
           if (event && typeof event.clientX === "number" && (event.clientX || event.clientY)) {
             var at = Date.now();
             var sameSpot = gestureX !== null && at - gestureAt < 450 &&
@@ -229,13 +321,17 @@
     function remember() {
       wrap.dataset.answer = round ? round.answer : "";
       wrap.dataset.say = round ? round.say : "";
+      wrap.dataset.category = round && round.category ? round.category : "loader";
       wrap.dataset.placed = String(placed.length);
     }
 
     function paintWheelCue() {
       var old = hud.querySelector(".wheel-cue");
       if (old) old.remove();
-      if (!started || !round || (round.id !== "front-wheel" && round.id !== "rear-wheel")) return;
+      if (!started || !round || round.category !== "loader" ||
+          (round.id !== "front-wheel" && round.id !== "rear-wheel")) {
+        return;
+      }
       var cue = el("div", "wheel-cue");
       cue.setAttribute("aria-hidden", "true");
       var img = el("img");
@@ -249,10 +345,23 @@
       else hud.appendChild(cue);
     }
 
+    function paintCategoryChip() {
+      if (!started || !round || !round.category || round.category === "loader") {
+        catChip.hidden = true;
+        catChip.textContent = "";
+        return;
+      }
+      var icon = round.categoryIcon ? round.categoryIcon + " " : "";
+      catChip.textContent = icon + (round.categoryName || title(round.category));
+      catChip.hidden = false;
+    }
+
     function paintPrompt() {
       if (!round) return;
-      word.textContent = title(round.name);
+      word.textContent = round.label ? round.label : title(round.name);
+      paintCategoryChip();
       paintWheelCue();
+      paintScoreboard();
       remember();
     }
 
@@ -260,11 +369,16 @@
       word.hidden = !on;
       speaker.hidden = !on;
       choices.hidden = !on;
+      scoreboardEl.hidden = !on;
       startBtn.hidden = on;
       wrap.classList.toggle ? wrap.classList.toggle("playing", !!on) : null;
       if (engine3d) engine3d.setBuildQuizActive(!!on);
-      if (on) paintWheelCue();
-      else {
+      if (on) {
+        paintCategoryChip();
+        paintWheelCue();
+        paintScoreboard();
+      } else {
+        catChip.hidden = true;
         var cue = hud.querySelector(".wheel-cue");
         if (cue) cue.remove();
       }
@@ -287,17 +401,10 @@
       return null;
     }
 
-    function releaseUntapped(keepId) {
+    function disableAllChoices() {
       var buttons = choices.querySelectorAll(".choice");
       var i;
-      for (i = 0; i < buttons.length; i++) {
-        var other = buttons[i];
-        if (other.dataset.id === keepId || missedIds[other.dataset.id]) continue;
-        other.disabled = false;
-        other.classList.remove("spent", "miss", "wiggle");
-        var mark = other.querySelector(".mark-x");
-        if (mark) mark.remove();
-      }
+      for (i = 0; i < buttons.length; i++) buttons[i].disabled = true;
     }
 
     function wiggle(id) {
@@ -312,7 +419,6 @@
       var btn = buttonFor(id);
       if (!btn || btn.dataset.id !== id) return;
       missedIds[id] = true;
-      btn.disabled = true;
       btn.classList.add("spent", "miss");
       if (!btn.querySelector(".mark-x")) {
         var mark = el("span", "mark-x");
@@ -321,7 +427,7 @@
         btn.appendChild(mark);
       }
       wiggle(id);
-      releaseUntapped(id);
+      disableAllChoices();
     }
 
     function landBox(part) {
@@ -337,6 +443,14 @@
       };
     }
 
+    function partRecord(id) {
+      var i;
+      for (i = 0; i < vehicle.parts.length; i++) {
+        if (vehicle.parts[i].id === id) return vehicle.parts[i];
+      }
+      return { id: id };
+    }
+
     function flyTo(fromBtn, part, done) {
       if (engine3d) {
         done();
@@ -344,7 +458,7 @@
       }
       var photoNode = fromBtn && fromBtn.querySelector(".choice-photo");
       var to = landBox(part);
-      if (reduced() || !fromBtn || !fromBtn.getBoundingClientRect || !to) {
+      if (reduced() || !fromBtn || !fromBtn.getBoundingClientRect || !to || !photoNode) {
         done();
         return;
       }
@@ -354,7 +468,7 @@
         return;
       }
       var flyer = el("img", "flyer");
-      flyer.src = photoNode ? photoNode.src : "";
+      flyer.src = photoNode.src;
       flyer.alt = "";
       flyer.style.left = from.left + "px";
       flyer.style.top = from.top + "px";
@@ -374,13 +488,27 @@
       }, 620);
     }
 
+    function freshBankRound(previousKey) {
+      var targetIdx = nextUnplacedIndex("");
+      var targetId = targetIdx >= 0 ? questions.order[targetIdx].id : "";
+      if (deck) {
+        var drawn = deck.draw({ previousKey: previousKey });
+        drawn.targetPartId = targetId;
+        return drawn;
+      }
+      var fallback = questions.makeRound(Math.random, Math.max(0, targetIdx), previousKey);
+      fallback.targetPartId = targetId;
+      return fallback;
+    }
+
     function loadRound() {
       root.BernieGuess.nextQuestion(guess);
       if (pendingRound) {
         round = pendingRound;
         pendingRound = null;
       } else {
-        round = questions.makeRound(Math.random, placed.length, prevKey);
+        var nextIdx = nextUnplacedIndex("");
+        round = questions.makeRound(Math.random, Math.max(0, nextIdx), prevKey);
       }
       roundToken += 1;
       missedIds = {};
@@ -394,6 +522,7 @@
     function finishBuild() {
       choices.hidden = true;
       speaker.hidden = true;
+      catChip.hidden = true;
       word.hidden = false;
       word.textContent = "You built it!";
       note.textContent = "";
@@ -406,29 +535,44 @@
       }
       if (engine3d) engine3d.celebrateBuild();
       paintPips();
+      paintScoreboard();
       remember();
       root.setTimeout(function () {
         alive = false;
+        if (advanceTimer) root.clearTimeout(advanceTimer);
         if (root.removeEventListener) root.removeEventListener("bernie-3d-ready", onReady3D);
         busy = false;
         if (opts.onDone) opts.onDone();
       }, 2000);
     }
 
-    function commit(part, fromBtn) {
+    function advanceAfterMiss(missedRound) {
       busy = true;
-      var buttons = choices.querySelectorAll(".choice");
-      var i;
-      for (i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+      prevKey = missedRound.key;
+      pendingRound = freshBankRound(missedRound.key);
+      if (advanceTimer) root.clearTimeout(advanceTimer);
+      advanceTimer = root.setTimeout(function () {
+        advanceTimer = 0;
+        if (!alive) return;
+        busy = false;
+        loadRound();
+      }, 650);
+    }
+
+    function commit(currentRound, fromBtn) {
+      busy = true;
+      disableAllChoices();
       if (fromBtn) fromBtn.classList.add("correct");
-      var willFinish = placed.length + 1 >= questions.order.length;
+      var earnedPartId = currentRound.targetPartId || currentRound.id;
+      var willFinish = placed.indexOf(earnedPartId) === -1 && (placed.length + 1 >= questions.order.length);
       if (!willFinish) {
-        pendingRound = questions.makeRound(Math.random, placed.length + 1, part.key);
+        var nextIdx = nextUnplacedIndex(earnedPartId);
+        pendingRound = questions.makeRound(Math.random, Math.max(0, nextIdx), currentRound.key);
       }
-      flyTo(fromBtn, part, function () {
-        if (placed.indexOf(part.id) === -1) placed.push(part.id);
-        prevKey = part.key;
-        paintVehicle(part.id);
+      flyTo(fromBtn, partRecord(earnedPartId), function () {
+        if (placed.indexOf(earnedPartId) === -1) placed.push(earnedPartId);
+        prevKey = currentRound.key;
+        paintVehicle(earnedPartId);
         paintPips();
         remember();
         if (willFinish) {
@@ -445,11 +589,16 @@
 
     function choose(id, token) {
       if (!started || busy || token !== roundToken || !round) return;
-      var result = root.BernieGuess.answer(guess, id === round.answer);
+      var isCorrect = id === round.answer;
+      var result = root.BernieGuess.answer(guess, isCorrect);
       if (result.ignore || result.revoke) return;
-      if (result.greyChoice) {
+      var cat = round.category || "loader";
+      if (scoreboard) scoreboard.record(cat, isCorrect);
+      paintScoreboard();
+      if (result.wrong) {
         markWrong(id);
         note.textContent = "";
+        advanceAfterMiss(round);
         return;
       }
       if (!result.earned) return;

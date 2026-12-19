@@ -1945,3 +1945,119 @@ body.loader-page[data-three="1"] .build .wheel-tag {
     font-size: 11px;
   }
 }
+
+/* =========================================================================
+   KID-FRIENDLY PERSISTENT SCOREBOARD & EXPANDED PICTURE/SVG CHOICE TILES
+   ========================================================================= */
+
+.scoreboard {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: 8px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 251, 236, 0.94);
+  border: 2.5px solid #8a5a12;
+  box-shadow: 0 3px 8px rgba(30, 20, 5, 0.16);
+  color: #4d2e04;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.sb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sb-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.sb-val {
+  min-width: 1ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #ffe999;
+  border: 2px solid #8a5a12;
+  color: #5a3a08;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.choice-emoji {
+  display: grid;
+  place-items: center;
+  font-size: clamp(46px, 9vw, 80px);
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.choice-svg {
+  max-width: 90%;
+  max-height: 90%;
+}
+
+.choice.miss .choice-emoji,
+.choice.miss .choice-svg {
+  opacity: 0.65;
+  filter: grayscale(1);
+}
+
+@media (max-width: 520px) {
+  body.loader-page[data-three="1"] .build.playing .hud {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+
+  body.loader-page[data-three="1"] .build .prompt-word {
+    font-size: 19px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scoreboard {
+    top: max(4px, env(safe-area-inset-top));
+    right: 6px;
+    gap: 6px;
+    min-height: 34px;
+    padding: 2px 8px;
+    font-size: 13px;
+    border-width: 2px;
+  }
+
+  .sb-icon {
+    font-size: 13px;
+  }
+
+  .cat-chip {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+
+  .choice-emoji {
+    font-size: 46px;
+  }
+}

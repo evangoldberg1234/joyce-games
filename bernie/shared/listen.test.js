@@ -1,5 +1,7 @@
 /* Nothing speaks or beeps unless the speaker button is tapped.
-   A wrong photo shakes and shows a red X. The right photo still awards the part. */
+   A wrong tap shows brief red X feedback, locks the round (no redo), updates
+   the persistent scoreboard (streak resets to 0, total increments), and
+   advances to a fresh non-repeating question from the expanded bank. */
 var assert = require("assert");
 
 var now = 10000;
@@ -19,6 +21,18 @@ function flush(until) {
     next.fn();
   }
   throw new Error("timers did not settle");
+}
+
+function makeMemoryStorage() {
+  var data = {};
+  return {
+    getItem: function (key) {
+      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+    },
+    setItem: function (key, value) {
+      data[key] = String(value);
+    }
+  };
 }
 
 function installBrowser() {
@@ -138,6 +152,7 @@ function installBrowser() {
   };
 
   global.window = global;
+  global.localStorage = makeMemoryStorage();
   global.Date.now = function () { return now; };
   global.setTimeout = function (fn, ms) {
     var timer = { id: nextTimer++, at: now + (ms || 0), fn: fn };
@@ -222,6 +237,7 @@ installBrowser();
 
 var questions = require("./questions.js");
 require("./guess.js");
+require("./scoreboard.js");
 require("./speak.js");
 require("./build.js");
 require("./drive.js");
@@ -236,6 +252,7 @@ var mount = document.createElement("div");
 document.body.appendChild(mount);
 global.BernieBuild.start({
   mount: mount,
+  storage: global.localStorage,
   vehicle: {
     parts: questions.order.map(function (step) {
       return { id: step.id, name: step.name };
@@ -271,6 +288,10 @@ function build() {
   return document.querySelector(".build");
 }
 
+function sb() {
+  return document.querySelector(".scoreboard");
+}
+
 function choices() {
   return document.querySelectorAll(".choice");
 }
@@ -279,20 +300,11 @@ function button(id) {
   return choices().filter(function (item) { return item.dataset.id === id; })[0];
 }
 
-function hasImg(node) {
-  if (!node) return false;
-  if (node.tagName === "img") return true;
-  var i;
-  for (i = 0; i < node.children.length; i++) {
-    if (hasImg(node.children[i])) return true;
-  }
-  return false;
-}
-
 var start = document.querySelector(".start-go");
 assert.strictEqual(start.querySelector(".btn-label").textContent, "Start");
 assert.strictEqual(start.querySelector(".btn-icon").textContent, "▶");
 assert.strictEqual(start.hidden, false);
+assert.strictEqual(sb().hidden, true, "scoreboard hides on start screen");
 assert.strictEqual(spoken.length, 0, "nothing is read before Start");
 assert.strictEqual(bits(), 0);
 assert.strictEqual(document.querySelector(".wheel-cue"), null, "the start screen does not show a wheel outline");
@@ -302,6 +314,10 @@ assert.strictEqual(bits(), 0);
 
 start.click();
 assert.strictEqual(start.hidden, true);
+assert.strictEqual(sb().hidden, false, "scoreboard shows during questions");
+assert.strictEqual(sb().dataset.correct, "0");
+assert.strictEqual(sb().dataset.streak, "0");
+assert.strictEqual(sb().dataset.total, "0");
 assert.strictEqual(spoken.length, 0, "Start does not speak");
 assert.strictEqual(global.audioMade, 0, "Start does not play a sound");
 assert.strictEqual(document.querySelector(".speaker").hidden, false);
@@ -325,10 +341,12 @@ document.querySelector(".speaker").click();
 assert.strictEqual(spoken[0], "Find the rear wheel!");
 assert.strictEqual(times("Find the rear wheel!"), 1);
 
+/* Wrong tap: shows brief red X, locks round (NO redo!), updates scoreboard, advances to a fresh question */
 var wrongs = choices().filter(function (item) { return item.dataset.id !== build().dataset.answer; });
 assert.strictEqual(wrongs.length, 2, "a question has two wrong tiles");
 var wrong = wrongs[0];
-var otherWrong = wrongs[1];
+var missedAnswer = build().dataset.answer;
+var missedSay = build().dataset.say;
 var beforeWrong = spoken.length;
 wrong.click();
 assert.strictEqual(spoken.length, beforeWrong, "a wrong tap does not speak");
@@ -339,25 +357,37 @@ assert.ok(wrong.classList.contains("spent"));
 assert.ok(wrong.classList.contains("wiggle"));
 assert.ok(wrong.classList.contains("miss"));
 assert.strictEqual(wrong.querySelector(".mark-x").textContent, "✕");
-assert.strictEqual(otherWrong.disabled, false, "the other wrong tile stays tappable");
-assert.strictEqual(otherWrong.querySelector(".mark-x"), null, "the other wrong tile is unmarked");
-assert.ok(!otherWrong.classList.contains("miss"));
-assert.ok(!otherWrong.classList.contains("spent"));
-assert.strictEqual(bits(), 0, "a wrong tap awards nothing yet");
-assert.ok(button(build().dataset.answer) && !button(build().dataset.answer).disabled);
-otherWrong.click();
-assert.strictEqual(otherWrong.disabled, true, "the second miss marks only that tile");
-assert.strictEqual(otherWrong.querySelector(".mark-x").textContent, "✕");
-assert.ok(button(build().dataset.answer) && !button(build().dataset.answer).disabled, "the right tile stays tappable after both misses");
-assert.strictEqual(bits(), 0, "two misses still award nothing");
+assert.ok(choices().every(function (item) { return item.disabled === true; }), "all choices lock on miss so there is no redo");
+assert.strictEqual(sb().dataset.correct, "0");
+assert.strictEqual(sb().dataset.streak, "0");
+assert.strictEqual(sb().dataset.total, "1");
+assert.strictEqual(bits(), 0, "a wrong tap awards nothing");
 
-var right = button("rear-wheel");
-right.poke();
-right.poke();
-assert.strictEqual(bits(), 1, "wrong then right awards once");
-assert.strictEqual(times("Yes! The rear wheel!"), 0, "a correct tap does not speak");
-assert.strictEqual(build().dataset.answer, "rear-wheel", "the next question waits while the piece is showing");
+/* Attempting to redo the missed question does nothing */
+button(missedAnswer).poke();
+assert.strictEqual(bits(), 0, "cannot redo a missed question");
+assert.strictEqual(sb().dataset.total, "1", "ignored tap does not double-count");
+
+/* Advances to a fresh non-repeating question from the expanded bank */
+flush(now + 700);
+assert.notStrictEqual(build().dataset.answer, missedAnswer, "fresh question replaces missed loader part");
+assert.notStrictEqual(build().dataset.say, missedSay, "fresh question has a different prompt");
+assert.notStrictEqual(build().dataset.category, "loader", "fresh question comes from the expanded concrete bank");
+assert.strictEqual(choices().length, 3);
+assert.strictEqual(global.audioMade, 0, "advancing after a miss plays no audio");
+assert.strictEqual(spoken.length, 1, "advancing after a miss does not autoplay speech");
+
+/* Answering the fresh question right earns the pending rear-wheel part and increments scoreboard */
+var freshRight = button(build().dataset.answer);
+freshRight.poke();
+freshRight.poke();
+assert.strictEqual(sb().dataset.correct, "1");
+assert.strictEqual(sb().dataset.streak, "1");
+assert.strictEqual(sb().dataset.total, "2");
+assert.strictEqual(bits(), 1, "answering the fresh question earns rear-wheel once");
 flush(now + 1600);
+
+/* Next loader part is front-wheel */
 assert.strictEqual(build().dataset.answer, "front-wheel");
 assert.ok(document.querySelector(".wheel-cue"), "the next wheel question still shows the outline");
 assert.strictEqual(times("Find the front wheel!"), 0, "the next part waits for the speaker");
@@ -369,6 +399,9 @@ var front = button("front-wheel");
 front.poke();
 front.poke();
 assert.strictEqual(bits(), 2, "a fast second tap does not award another part");
+assert.strictEqual(sb().dataset.correct, "2");
+assert.strictEqual(sb().dataset.streak, "2");
+assert.strictEqual(sb().dataset.total, "3");
 flush(now + 1600);
 assert.strictEqual(build().dataset.answer, "engine");
 assert.strictEqual(document.querySelector(".wheel-cue"), null, "other questions hide the wheel outline");
@@ -382,14 +415,27 @@ assert.strictEqual(spoken.length, 1, "only the speaker tap has spoken");
   flush(now + 1600);
 });
 assert.strictEqual(bits(), 5);
+assert.strictEqual(sb().dataset.correct, "5");
+assert.strictEqual(sb().dataset.streak, "5");
+assert.strictEqual(sb().dataset.total, "6");
 assert.strictEqual(build().dataset.answer, "bucket");
 assert.strictEqual(drove, false);
 
+/* Missing bucket resets streak to 0, increments total, advances to fresh question (no redo) */
 var miss = choices().filter(function (item) { return item.dataset.id !== "bucket"; })[0];
 miss.click();
 assert.strictEqual(bits(), 5);
-button("bucket").click();
-assert.strictEqual(bits(), 6);
+assert.strictEqual(sb().dataset.correct, "5");
+assert.strictEqual(sb().dataset.streak, "0", "wrong answer resets streak to 0");
+assert.strictEqual(sb().dataset.total, "7");
+flush(now + 700);
+assert.notStrictEqual(build().dataset.answer, "bucket", "missed bucket advances to a fresh question");
+
+button(build().dataset.answer).click();
+assert.strictEqual(bits(), 6, "fresh question earns the final bucket part");
+assert.strictEqual(sb().dataset.correct, "6");
+assert.strictEqual(sb().dataset.streak, "1");
+assert.strictEqual(sb().dataset.total, "8");
 assert.strictEqual(times("Yes! The bucket!"), 0);
 assert.ok(document.querySelector(".art").classList.contains("shine"), "the finished loader shines");
 assert.strictEqual(drove, false, "the drive waits for the landing");
@@ -397,6 +443,10 @@ flush(now + 2500);
 assert.strictEqual(drove, true, "all 6 parts lead to the drive scene");
 assert.strictEqual(spoken.length, 1, "building never speaks on its own");
 assert.strictEqual(global.audioMade, 0, "building never plays audio on its own");
+
+/* Verify scoreboard persisted in localStorage across reload */
+var persisted = global.BernieScoreboard.createScoreboard({ storage: global.localStorage });
+assert.deepStrictEqual(persisted.getStats("loader").overall, { correct: 6, total: 8, streak: 1, bestStreak: 5 });
 
 function until(label, pred, steps) {
   var i;
@@ -509,8 +559,11 @@ function eachHit(src, needle, ok) {
 }
 var buildSrc = fs.readFileSync(path.join(__dirname, "build.js"), "utf8");
 var driveSrc = fs.readFileSync(path.join(__dirname, "drive.js"), "utf8");
+var scoreboardSrc = fs.readFileSync(path.join(__dirname, "scoreboard.js"), "utf8");
 assert.strictEqual(buildSrc.indexOf("AudioContext"), -1, "the build has no sound effect");
 assert.strictEqual(buildSrc.indexOf(".play("), -1);
+assert.strictEqual(scoreboardSrc.indexOf("AudioContext"), -1, "scoreboard has no sound effect");
+assert.strictEqual(scoreboardSrc.indexOf("speechSynthesis"), -1, "scoreboard has no speech");
 assert.ok(eachHit(buildSrc, "speak.", ["hear"]) > 0);
 assert.ok(eachHit(driveSrc, "speak.", ["hear"]) > 0);
 assert.ok(eachHit(driveSrc, "AudioContext", ["honk"]) > 0);
