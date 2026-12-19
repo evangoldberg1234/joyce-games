@@ -12,32 +12,50 @@
     byId: byId,
     skins: [
       { id: "peach", label: "Peach", color: "#fdc9a3" },
+      { id: "ivory", label: "Ivory", color: "#fde3cf" },
       { id: "sand", label: "Sand", color: "#e7b48a" },
+      { id: "honey", label: "Honey", color: "#dfa06c" },
       { id: "amber", label: "Amber", color: "#d08a55" },
       { id: "bronze", label: "Bronze", color: "#a86b3c" },
       { id: "cocoa", label: "Cocoa", color: "#6f4128" },
       { id: "umber", label: "Umber", color: "#4a2c1c" },
       { id: "rose", label: "Rose", color: "#f3b7c8" },
+      { id: "lavender", label: "Lilac", color: "#d8c4f8" },
+      { id: "sky", label: "Sky", color: "#b6dcf8" },
       { id: "mint", label: "Mint", color: "#b7e0c2" }
     ],
     hairs: [
       { id: "bald", label: "Bald" },
       { id: "short", label: "Short" },
+      { id: "pixie", label: "Pixie" },
       { id: "bob", label: "Bob" },
+      { id: "layered", label: "Layered" },
       { id: "long", label: "Long" },
+      { id: "waves", label: "Waves" },
       { id: "curly", label: "Curly" },
       { id: "puffs", label: "Puffs" },
       { id: "bun", label: "Bun" },
-      { id: "braids", label: "Braids" }
+      { id: "ponytail", label: "Ponytail" },
+      { id: "braids", label: "Braids" },
+      { id: "bangs", label: "Bangs Bob" }
+    ],
+    bangs: [
+      { id: "none", label: "No Bangs" },
+      { id: "straight", label: "Straight" },
+      { id: "side", label: "Side Sweep" },
+      { id: "curtain", label: "Curtain" },
+      { id: "wispy", label: "Wispy" }
     ],
     hairColors: [
       { id: "ink", label: "Ink", color: "#2b2118" },
       { id: "brown", label: "Brown", color: "#7a4324" },
+      { id: "chestnut", label: "Chestnut", color: "#a45a33" },
       { id: "gold", label: "Gold", color: "#e6b325" },
       { id: "red", label: "Red", color: "#e23b4a" },
       { id: "violet", label: "Violet", color: "#7b4bff" },
       { id: "aqua", label: "Aqua", color: "#14a3c4" },
       { id: "pink", label: "Pink", color: "#f48fb8" },
+      { id: "mint", label: "Mint", color: "#4ed6a6" },
       { id: "snow", label: "Snow", color: "#f4f1ea" }
     ],
     eyes: [
@@ -56,6 +74,38 @@
       { id: "spacesuit", label: "Suit" },
       { id: "overalls", label: "Overalls" }
     ],
+    tops: [
+      { id: "none", label: "Outfit Base" },
+      { id: "tee", label: "T-Shirt" },
+      { id: "sweater", label: "Sweater" },
+      { id: "blouse", label: "Blouse" },
+      { id: "crop", label: "Sport Top" },
+      { id: "tank", label: "Tank Top" },
+      { id: "sparkleTee", label: "Star Tee" }
+    ],
+    bottoms: [
+      { id: "none", label: "Outfit Base" },
+      { id: "jeans", label: "Jeans" },
+      { id: "skirt", label: "Skirt" },
+      { id: "tutu", label: "Tutu" },
+      { id: "shorts", label: "Shorts" },
+      { id: "joggers", label: "Joggers" }
+    ],
+    jackets: [
+      { id: "none", label: "No Jacket" },
+      { id: "denim", label: "Denim Jacket" },
+      { id: "cardigan", label: "Cardigan" },
+      { id: "bomber", label: "Bomber" },
+      { id: "vest", label: "Puffer Vest" },
+      { id: "capelet", label: "Capelet" }
+    ],
+    shoes: [
+      { id: "sneakers", label: "Sneakers" },
+      { id: "boots", label: "Boots" },
+      { id: "flats", label: "Flats" },
+      { id: "sandals", label: "Sandals" },
+      { id: "stars", label: "Star Kicks" }
+    ],
     clothColors: [
       { id: "blue", label: "Blue", color: "#3d7eff" },
       { id: "pink", label: "Pink", color: "#ff5d8f" },
@@ -64,6 +114,8 @@
       { id: "purple", label: "Purple", color: "#9b5de5" },
       { id: "aqua", label: "Aqua", color: "#00bbf9" },
       { id: "orange", label: "Orange", color: "#ff6b35" },
+      { id: "coral", label: "Coral", color: "#ff7f7f" },
+      { id: "navy", label: "Navy", color: "#273b7a" },
       { id: "white", label: "White", color: "#fffdf8" }
     ],
     hats: [
@@ -193,10 +245,23 @@
         skin: "peach",
         hair: "bob",
         hairColor: "violet",
+        hairHighlight: "",
+        hairLength: 1,
+        hairVolume: 1,
+        bangs: "none",
         eyes: "happy",
         outfit: "dress",
         outfitColor: "pink",
+        top: "none",
+        topColor: "",
+        bottom: "none",
+        bottomColor: "",
+        jacket: "none",
+        jacketColor: "",
+        shoeStyle: "sneakers",
+        shoeColor: "#2c225a",
         hat: "none",
+        hatColor: "",
         pet: "none"
       };
     },

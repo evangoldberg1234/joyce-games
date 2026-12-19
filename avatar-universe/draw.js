@@ -15,6 +15,12 @@
   }
 
   function color(list, id, fallback) {
+    if (root.AUPalette && root.AUPalette.resolveColor) {
+      return root.AUPalette.resolveColor(list, id, fallback);
+    }
+    if (typeof id === "string" && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(id.trim())) {
+      return id.trim();
+    }
     var item = find(list, id);
     return item && item.color ? item.color : fallback;
   }
@@ -77,40 +83,84 @@
     return tag("path", { d: "M88 100 Q100 112 112 100", fill: "none", stroke: INK, "stroke-width": 3, "stroke-linecap": "round" });
   }
 
-  function hairBack(id, color) {
+  function hairBack(id, color, highlight, length) {
     if (id === "bald") return "";
-    if (id === "short") return tag("path", { d: "M62 84 Q60 40 100 36 Q140 40 138 84 Q132 70 100 66 Q68 70 62 84 Z", fill: color });
-    if (id === "bob") return tag("path", { d: "M58 96 Q54 38 100 32 Q146 38 142 96 Q140 118 100 122 Q60 118 58 96 Z", fill: color });
-    if (id === "long") return tag("path", { d: "M56 92 Q52 36 100 30 Q148 36 144 92 L156 176 Q150 188 138 176 L128 108 Q100 124 72 108 L62 176 Q50 188 44 176 Z", fill: color });
+    var len = Number(length) || 1;
+    var ext = Math.max(-18, Math.min(26, Math.round((len - 1) * 56)));
+    var streak = highlight
+      ? tag("path", { d: "M72 82 Q64 114 66 " + (146 + ext), fill: "none", stroke: highlight, "stroke-width": 7, "stroke-linecap": "round", opacity: "0.85" }) +
+        tag("path", { d: "M128 82 Q136 114 134 " + (146 + ext), fill: "none", stroke: highlight, "stroke-width": 7, "stroke-linecap": "round", opacity: "0.85" })
+      : "";
+    if (id === "short" || id === "pixie") {
+      return tag("path", { d: "M62 84 Q60 40 100 36 Q140 40 138 84 Q132 70 100 66 Q68 70 62 84 Z", fill: color }) +
+        (id === "pixie" ? tag("polygon", { points: "126,68 144,60 136,80", fill: highlight || color }) : "");
+    }
+    if (id === "bob" || id === "bangs") {
+      return tag("path", { d: "M58 96 Q54 38 100 32 Q146 38 142 96 Q140 " + (118 + ext * 0.4) + " 100 " + (122 + ext * 0.4) + " Q60 " + (118 + ext * 0.4) + " 58 96 Z", fill: color }) +
+        (highlight ? tag("path", { d: "M66 84 Q64 106 72 114", fill: "none", stroke: highlight, "stroke-width": 6, "stroke-linecap": "round" }) : "");
+    }
+    if (id === "layered") {
+      return tag("path", { d: "M56 96 Q52 36 100 30 Q148 36 144 96 L152 " + (142 + ext) + " L132 134 L126 " + (152 + ext) + " Q100 136 74 " + (152 + ext) + " L68 134 L48 " + (142 + ext) + " Z", fill: color }) + streak;
+    }
+    if (id === "long") {
+      return tag("path", { d: "M56 92 Q52 36 100 30 Q148 36 144 92 L156 " + (176 + ext) + " Q150 " + (188 + ext) + " 138 " + (176 + ext) + " L128 108 Q100 124 72 108 L62 " + (176 + ext) + " Q50 " + (188 + ext) + " 44 " + (176 + ext) + " Z", fill: color }) + streak;
+    }
+    if (id === "waves") {
+      return tag("path", { d: "M56 90 Q52 36 100 30 Q148 36 144 90 Q158 118 142 142 Q156 " + (162 + ext) + " 136 " + (178 + ext) + " L126 114 Q100 128 74 114 L64 " + (178 + ext) + " Q44 " + (162 + ext) + " 58 142 Q42 118 56 90 Z", fill: color }) + streak;
+    }
+    if (id === "ponytail") {
+      return tag("path", { d: "M128 58 Q166 54 162 118 Q156 " + (146 + ext) + " 140 " + (152 + ext) + " Q144 102 126 84 Z", fill: color }) +
+        (highlight ? tag("path", { d: "M144 74 Q156 106 148 " + (136 + ext), fill: "none", stroke: highlight, "stroke-width": 5, "stroke-linecap": "round" }) : "") +
+        tag("circle", { cx: 132, cy: 64, r: 8, fill: "#ff5d8f", stroke: INK, "stroke-width": 2 }) +
+        tag("path", { d: "M64 84 Q62 42 100 38 Q138 42 136 84 Q124 68 100 66 Q76 68 64 84 Z", fill: color });
+    }
     if (id === "curly") {
       var spots = [[70, 58], [100, 42], [130, 58], [56, 86], [144, 86], [68, 112], [132, 112]];
       var out = "";
       var i;
-      for (i = 0; i < spots.length; i++) out += tag("circle", { cx: spots[i][0], cy: spots[i][1], r: 18, fill: color });
+      for (i = 0; i < spots.length; i++) out += tag("circle", { cx: spots[i][0], cy: spots[i][1], r: 18, fill: (highlight && i % 3 === 1) ? highlight : color });
       return out;
     }
     if (id === "puffs") {
       return tag("circle", { cx: 58, cy: 96, r: 22, fill: color }) +
         tag("circle", { cx: 142, cy: 96, r: 22, fill: color }) +
+        (highlight ? tag("circle", { cx: 58, cy: 88, r: 8, fill: highlight, opacity: "0.7" }) + tag("circle", { cx: 142, cy: 88, r: 8, fill: highlight, opacity: "0.7" }) : "") +
         tag("path", { d: "M70 70 Q100 40 130 70 Q118 58 100 56 Q82 58 70 70 Z", fill: color });
     }
     if (id === "bun") {
       return tag("circle", { cx: 100, cy: 40, r: 16, fill: color, stroke: INK, "stroke-width": 3 }) +
+        (highlight ? tag("circle", { cx: 105, cy: 36, r: 6, fill: highlight, opacity: "0.8" }) : "") +
         tag("path", { d: "M66 86 Q64 48 100 44 Q136 48 134 86 Q126 74 100 72 Q74 74 66 86 Z", fill: color });
     }
     if (id === "braids") {
       return tag("path", { d: "M68 78 Q64 46 100 40 Q136 46 132 78 Q120 66 100 64 Q80 66 68 78 Z", fill: color }) +
-        tag("path", { d: "M70 90 Q62 130 66 176 Q74 168 78 150 Q80 120 84 96 Z", fill: color }) +
-        tag("path", { d: "M130 90 Q138 130 134 176 Q126 168 122 150 Q120 120 116 96 Z", fill: color }) +
-        tag("rect", { x: 60, y: 156, width: 16, height: 8, rx: 3, fill: "#ffe14a" }) +
-        tag("rect", { x: 124, y: 156, width: 16, height: 8, rx: 3, fill: "#ffe14a" });
+        tag("path", { d: "M70 90 Q62 130 66 " + (176 + ext * 0.5) + " Q74 168 78 150 Q80 120 84 96 Z", fill: color }) +
+        tag("path", { d: "M130 90 Q138 130 134 " + (176 + ext * 0.5) + " Q126 168 122 150 Q120 120 116 96 Z", fill: color }) +
+        streak +
+        tag("rect", { x: 60, y: 156 + ext * 0.3, width: 16, height: 8, rx: 3, fill: "#ffe14a" }) +
+        tag("rect", { x: 124, y: 156 + ext * 0.3, width: 16, height: 8, rx: 3, fill: "#ffe14a" });
     }
     return "";
   }
 
-  function hairFront(id, color) {
-    if (id === "bob" || id === "long" || id === "short" || id === "braids") {
-      return tag("path", { d: "M68 74 Q100 98 132 74 Q118 86 100 84 Q82 86 68 74 Z", fill: color });
+  function hairFront(id, color, bangsStyle, highlight) {
+    var b = bangsStyle && bangsStyle !== "none" ? bangsStyle : (id === "bangs" ? "straight" : "");
+    var h = highlight ? tag("path", { d: "M90 66 Q100 76 110 66", fill: "none", stroke: highlight, "stroke-width": 4, "stroke-linecap": "round" }) : "";
+    if (b === "straight") {
+      return tag("path", { d: "M66 60 Q100 46 134 60 L132 78 Q100 80 68 78 Z", fill: color }) + h;
+    }
+    if (b === "side") {
+      return tag("path", { d: "M64 62 Q100 46 134 66 Q108 78 68 82 Z", fill: color }) + h;
+    }
+    if (b === "curtain") {
+      return tag("path", { d: "M66 62 Q84 52 100 66 Q86 84 66 86 Z", fill: color }) +
+        tag("path", { d: "M134 62 Q116 52 100 66 Q114 84 134 86 Z", fill: color });
+    }
+    if (b === "wispy") {
+      return tag("path", { d: "M70 62 L76 80 L84 66 L94 82 L102 65 L112 81 L122 66 L130 78 L132 60 Q100 48 70 62 Z", fill: color });
+    }
+    if (id === "bob" || id === "long" || id === "short" || id === "braids" || id === "waves" || id === "layered" || id === "pixie" || id === "ponytail") {
+      return tag("path", { d: "M68 74 Q100 98 132 74 Q118 86 100 84 Q82 86 68 74 Z", fill: color }) + h;
     }
     if (id === "curly") return tag("circle", { cx: 100, cy: 62, r: 14, fill: color });
     return "";
@@ -233,22 +283,46 @@
     av = av || {};
     var skin = color(c.skins, av.skin, "#fdc9a3");
     var hairColor = color(c.hairColors, av.hairColor, "#7b4bff");
+    var hairHi = av.hairHighlight ? color(c.hairColors, av.hairHighlight, av.hairHighlight) : "";
     var cloth = color(c.clothColors, av.outfitColor, "#ff5d8f");
+    var hatTint = av.hatColor ? color(c.clothColors, av.hatColor, cloth) : cloth;
     var hair = av.hair || "bob";
     var eyes = av.eyes || "happy";
     var look = av.outfit || "dress";
+    var hasLayered = (av.top && av.top !== "none") || (av.bottom && av.bottom !== "none");
+    var topCol = av.topColor ? color(c.clothColors, av.topColor, cloth) : cloth;
+    var botCol = av.bottomColor ? color(c.clothColors, av.bottomColor, "#3d7eff") : "#3d7eff";
+    var jackCol = av.jacketColor ? color(c.clothColors, av.jacketColor, "#2f7de1") : "#2f7de1";
+    var shoeCol = av.shoeColor ? color(c.clothColors, av.shoeColor, "#2c225a") : "#2c225a";
     var parts = [];
     parts.push(tag("ellipse", { cx: 100, cy: 224, rx: 46, ry: 8, fill: "rgba(36,24,92,0.16)" }));
-    if (look === "cape") {
+    if (look === "cape" && !hasLayered) {
       parts.push(tag("path", { d: "M70 130 Q48 170 62 210 L138 210 Q152 170 130 130 Q100 150 70 130 Z", fill: cloth, opacity: "0.95", stroke: INK, "stroke-width": 3 }));
     }
-    if (look === "hoodie") {
+    if (look === "hoodie" && !hasLayered) {
       parts.push(tag("path", { d: "M62 96 Q58 40 100 36 Q142 40 138 96 Q150 110 140 120 L60 120 Q50 110 62 96 Z", fill: cloth, stroke: INK, "stroke-width": 3 }));
     }
-    parts.push(hairBack(hair, hairColor));
-    parts.push(outfit(look, cloth, skin));
+    parts.push(hairBack(hair, hairColor, hairHi, av.hairLength));
+    if (hasLayered) {
+      var arms = tag("path", { d: "M78 136 Q58 154 64 174", fill: "none", stroke: skin, "stroke-width": 8, "stroke-linecap": "round" }) +
+        tag("path", { d: "M122 136 Q142 154 136 174", fill: "none", stroke: skin, "stroke-width": 8, "stroke-linecap": "round" });
+      parts.push(arms);
+      var botShape = (av.bottom === "skirt" || av.bottom === "tutu")
+        ? tag("path", { d: "M78 162 H122 L138 198 H62 Z", fill: botCol, stroke: INK, "stroke-width": 3, "stroke-linejoin": "round" })
+        : tag("path", { d: "M80 160 H120 L122 204 H106 L100 180 L94 204 H78 Z", fill: botCol, stroke: INK, "stroke-width": 3, "stroke-linejoin": "round" });
+      parts.push(botShape);
+      parts.push(tag("path", { d: "M76 126 H124 L120 164 H80 Z", fill: topCol, stroke: INK, "stroke-width": 3, "stroke-linejoin": "round" }));
+    } else {
+      parts.push(outfit(look, cloth, skin));
+    }
+    if (av.jacket && av.jacket !== "none") {
+      parts.push(tag("path", { d: "M72 126 H86 V176 H70 Z", fill: jackCol, stroke: INK, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+      parts.push(tag("path", { d: "M114 126 H128 L130 176 H114 Z", fill: jackCol, stroke: INK, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    }
+    parts.push(tag("ellipse", { cx: 88, cy: 208, rx: 10, ry: 5, fill: shoeCol, stroke: INK, "stroke-width": 2 }));
+    parts.push(tag("ellipse", { cx: 112, cy: 208, rx: 10, ry: 5, fill: shoeCol, stroke: INK, "stroke-width": 2 }));
     parts.push(tag("circle", { cx: 100, cy: 86, r: 36, fill: skin, stroke: INK, "stroke-width": 3 }));
-    parts.push(hairFront(hair, hairColor));
+    parts.push(hairFront(hair, hairColor, av.bangs, hairHi));
     if (eyes === "cool") {
       parts.push(tag("rect", { x: 74, y: 76, width: 52, height: 16, rx: 8, fill: INK }));
       parts.push(tag("rect", { x: 80, y: 80, width: 14, height: 5, rx: 2, fill: "rgba(255,255,255,0.45)" }));
@@ -259,8 +333,8 @@
     parts.push(tag("ellipse", { cx: 76, cy: 98, rx: 6, ry: 3.5, fill: "#ff8fab", opacity: "0.75" }));
     parts.push(tag("ellipse", { cx: 124, cy: 98, rx: 6, ry: 3.5, fill: "#ff8fab", opacity: "0.75" }));
     parts.push(mouth(eyes));
-    parts.push(hat(av.hat, cloth));
-    if (look === "spacesuit") {
+    parts.push(hat(av.hat, hatTint));
+    if (look === "spacesuit" && !hasLayered) {
       parts.push(tag("circle", { cx: 100, cy: 86, r: 40, fill: "none", stroke: "#d7ecff", "stroke-width": 4 }));
       parts.push(tag("path", { d: "M78 64 Q100 52 122 64", fill: "none", stroke: "rgba(255,255,255,0.8)", "stroke-width": 3, "stroke-linecap": "round" }));
     }

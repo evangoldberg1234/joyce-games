@@ -32,10 +32,16 @@
       <button type="button" class="au-mode-tab" id="tab-people" role="tab" aria-selected="false" aria-controls="panel-people" tabindex="-1">🧑 <span>People</span></button>
       <button type="button" class="au-mode-tab" id="tab-houses" role="tab" aria-selected="false" aria-controls="panel-houses" tabindex="-1">🏠 <span>Houses</span></button>
       <button type="button" class="au-mode-tab" id="tab-planets" role="tab" aria-selected="true" aria-controls="panel-planets">🪐 <span>Planets</span></button>
+      <button type="button" class="au-mode-tab" id="tab-skits" role="tab" aria-selected="false" aria-controls="panel-skits" tabindex="-1">🎬 <span>Skits</span></button>
       <button type="button" class="au-mode-tab" id="tab-games" role="tab" aria-selected="false" aria-controls="panel-games" tabindex="-1">🎮 <span>Games</span></button>
     </nav>
 
     <div class="au-hud-cluster au-hud-right">
+      <label class="au-search-bar" aria-label="Search Joyce's World">
+        <span aria-hidden="true">🔍</span>
+        <input type="search" id="au-search-input" class="au-search-input" placeholder="Search…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search items, hair, outfits, worlds, pals, skits, and trivia">
+      </label>
+      <button type="button" id="au-search-btn" class="au-pill au-icon-pill au-search-trigger" aria-label="Open Search">🔍</button>
       <button type="button" id="profile-switch" class="au-profile-btn">Joyce</button>
       <button type="button" id="world-phone" class="au-pill au-phone-btn">📞 <span class="au-pill-txt">Phone</span></button>
       <button type="button" id="leaderboard" class="au-pill au-board-btn">🏆 <span class="au-pill-txt">Board</span></button>
@@ -47,6 +53,8 @@
 
   <div class="au-viewport-open">
     <div id="au-quick-tools" class="au-quick-tools" aria-label="3D controls"></div>
+
+    <div id="au-skit-stage-ui" class="au-skit-stage-ui" aria-live="polite" hidden></div>
 
     <div id="au-game-hud" class="au-game-hud" hidden>
       <span class="au-gh-stat au-gh-score">⭐ 0 / 8</span>
@@ -73,13 +81,29 @@
       <section id="panel-people" class="au-panel" role="tabpanel" aria-labelledby="tab-people" hidden></section>
       <section id="panel-houses" class="au-panel" role="tabpanel" aria-labelledby="tab-houses" hidden></section>
       <section id="panel-planets" class="au-panel" role="tabpanel" aria-labelledby="tab-planets"></section>
+      <section id="panel-skits" class="au-panel" role="tabpanel" aria-labelledby="tab-skits" hidden></section>
       <section id="panel-games" class="au-panel" role="tabpanel" aria-labelledby="tab-games" hidden></section>
     </main>
   </aside>
 
+  <div id="au-search-modal" class="au-modal au-search-modal" role="dialog" aria-modal="true" aria-label="Search Joyce's World" hidden>
+    <div class="au-board-head au-search-head">
+      <div class="au-search-modal-row">
+        <label class="au-search-modal-box">
+          <span aria-hidden="true">🔍</span>
+          <input type="search" id="au-search-modal-input" class="au-search-modal-input" placeholder="Search hair, jackets, colors, worlds, pals, skits, trivia…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search Joyce's World">
+        </label>
+        <button type="button" id="au-search-close" class="au-btn" aria-label="Close Search">Close</button>
+      </div>
+      <div id="au-search-filters" class="au-row au-search-filters" role="group" aria-label="Filter search results"></div>
+    </div>
+    <div id="au-search-results" class="au-modal-body au-search-results" role="region" aria-label="Search results"></div>
+  </div>
+
   <script src="../settings.js"></script>
   <script src="sfx.js"></script>
   <script src="catalog.js"></script>
+  <script src="palette.js"></script>
   <script src="store.js"></script>
   <script src="draw.js"></script>
   <script src="world3d.js"></script>
@@ -89,6 +113,8 @@
   <script src="people.js"></script>
   <script src="houses.js"></script>
   <script src="planets.js"></script>
+  <script src="skits.js"></script>
+  <script src="search.js"></script>
   <script src="arcade.js"></script>
   <script src="selfie.js"></script>
   <script src="profiles.js"></script>
