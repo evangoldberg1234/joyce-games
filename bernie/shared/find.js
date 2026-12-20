@@ -225,6 +225,11 @@
       paintStrip();
       paintScoreboard();
       remember();
+      target.classList.remove("round-in", "snap-ok");
+      choices.classList.remove("round-in");
+      if (typeof wrap.offsetWidth === "number") void wrap.offsetWidth;
+      target.classList.add("round-in");
+      choices.classList.add("round-in");
     }
 
     function nextFromDeck() {
@@ -295,6 +300,7 @@
       busy = true;
       var btn = buttonFor(id);
       if (btn) btn.classList.add("correct");
+      target.classList.add("snap-ok");
       var buttons = choices.querySelectorAll(".choice");
       var n;
       for (n = 0; n < buttons.length; n++) buttons[n].disabled = true;
