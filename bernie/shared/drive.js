@@ -193,6 +193,11 @@
     var alive = true;
     var scooping = false;
     var engine3d = null;
+    var prizes = root.BerniePrizes;
+    var prizeStore = opts.prizes || (prizes && prizes.defaultStore ? prizes.defaultStore() : null);
+    var dumpPrizeChip = (prizes && prizes.createProgressChip && prizeStore)
+      ? prizes.createProgressChip({ store: prizeStore, metric: "loader_dump", short: true })
+      : null;
     var all = vehicle.parts.map(function (part) { return part.id; });
 
     var scene = el("div", "scene");
@@ -442,28 +447,34 @@
       for (i = 0; i < n; i++) stack.appendChild(el("span", "count-stone stone-" + (i % 3)));
     }
 
-    /* Web Audio horn lives strictly here and plays ONLY on explicit speaker/horn taps. */
-    function honk() {
-      var Ctx = root.AudioContext || root.webkitAudioContext;
-      if (!Ctx) return;
-      try {
-        var audio = new Ctx();
-        var t = audio.currentTime;
-        [349, 440].forEach(function (freq, index) {
-          var osc = audio.createOscillator();
-          var gain = audio.createGain();
-          osc.type = "sawtooth";
-          osc.frequency.value = freq;
-          osc.connect(gain);
-          gain.connect(audio.destination);
-          var startAt = t + index * 0.16;
-          gain.gain.setValueAtTime(0.0001, startAt);
-          gain.gain.exponentialRampToValueAtTime(0.09, startAt + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.22);
-          osc.start(startAt);
-          osc.stop(startAt + 0.24);
-        });
-      } catch (err) { /* a missing speaker should not block play */ }
+    /* Web Audio horn plays ONLY on explicit horn/speaker interaction. */
+    function honk(doubleBlast) {
+      if (root.BernieAudio) {
+        if (doubleBlast && root.BernieAudio.hornDouble) root.BernieAudio.hornDouble();
+        else if (root.BernieAudio.hornBlast) root.BernieAudio.hornBlast();
+      }
+    }
+
+    function recordDumpPrize() {
+      var newlyWon = null;
+      if (prizeStore) {
+        var res = prizeStore.addProgress("loader_dump", 1);
+        newlyWon = res.newlyUnlocked && res.newlyUnlocked[0];
+      }
+      if (dumpPrizeChip) {
+        dumpPrizeChip.update();
+        dumpPrizeChip.flash();
+      }
+      return newlyWon;
+    }
+
+    function showDumpPrizeModal(newlyWon) {
+      if (!newlyWon || !prizes || !prizes.showWinModal || !alive) return;
+      prizes.showWinModal(newlyWon, {
+        store: prizeStore,
+        buttonLabel: "Keep Driving!",
+        hubHref: "../index.html"
+      });
     }
 
     function hear() {
@@ -475,7 +486,7 @@
       speak.arm();
       if (speak.lines) speak.lines([line]);
       else speak.speak(line);
-      if (loads >= SCOOPS) honk();
+      if (loads >= SCOOPS) honk(true);
     }
 
     function celebrate() {
@@ -566,6 +577,7 @@
       pillText.textContent = "Scoop dirt!";
       hintPill.appendChild(pillDots);
       hintPill.appendChild(pillText);
+      if (dumpPrizeChip) hintPill.appendChild(dumpPrizeChip.el);
       scene.appendChild(hintPill);
 
       // Build bottom 3D tactile toddler dock: Joystick on left, Action buttons on right
@@ -669,12 +681,34 @@
       bindHold(boomUp, 1);
       bindHold(boomDown, -1);
 
+      var hornHeld = false;
       function ringHorn() {
         if (!alive) return;
         engine3d.triggerHorn();
-        honk();
+        honk(false);
       }
-      hornBtn.addEventListener("click", ringHorn);
+      function startHornHold(e) {
+        if (!alive) return;
+        if (e && e.preventDefault) e.preventDefault();
+        hornHeld = true;
+        hornBtn.classList.add("held");
+        engine3d.triggerHorn();
+        if (root.BernieAudio && root.BernieAudio.hornStart) root.BernieAudio.hornStart();
+      }
+      function stopHornHold() {
+        if (!hornHeld) return;
+        hornHeld = false;
+        hornBtn.classList.remove("held");
+        if (root.BernieAudio && root.BernieAudio.hornStop) root.BernieAudio.hornStop();
+      }
+      hornBtn.addEventListener("pointerdown", startHornHold);
+      hornBtn.addEventListener("pointerup", stopHornHold);
+      hornBtn.addEventListener("pointerleave", stopHornHold);
+      hornBtn.addEventListener("pointercancel", stopHornHold);
+      hornBtn.addEventListener("click", function (e) {
+        /* Keyboard activation (Enter/Space) fires click with detail === 0 */
+        if (e && e.detail === 0) ringHorn();
+      });
 
       lightsBtn.addEventListener("click", function () {
         var on = engine3d.toggleHeadlights();
@@ -763,6 +797,7 @@
           truck.className = "truck fill-" + Math.min(count, SCOOPS);
           updatePillDots(count);
           showCount(count);
+          var won = recordDumpPrize();
           if (count >= total) {
             window.setTimeout(function () {
               if (!alive) return;
@@ -775,12 +810,15 @@
               again.hidden = false;
               again.disabled = true;
               again.classList.add("cooling");
+              showDumpPrizeModal(won);
               window.setTimeout(function () {
                 if (!alive) return;
                 again.disabled = false;
                 again.classList.remove("cooling");
               }, 1600);
             }, 900);
+          } else if (won) {
+            window.setTimeout(function () { showDumpPrizeModal(won); }, 450);
           }
         }
       });
@@ -836,13 +874,16 @@
               window.setTimeout(function () {
                 if (!alive) return;
                 showCount(n);
+                var won2d = recordDumpPrize();
                 if (last) {
                   window.setTimeout(function () {
                     if (!alive) return;
                     showAgain();
-                  }, 1600);
+                    showDumpPrizeModal(won2d);
+                  }, 1200);
                   return;
                 }
+                if (won2d) showDumpPrizeModal(won2d);
                 facing = 1;
                 shown = "";
                 moveTo(parked, 700, function () {
@@ -857,9 +898,14 @@
 
     speaker.addEventListener("click", hear);
 
+    function stopHornOnExit() {
+      if (root.BernieAudio && root.BernieAudio.hornStop) root.BernieAudio.hornStop();
+    }
+
     again.addEventListener("click", function () {
       if (!alive || again.hidden || again.disabled) return;
       alive = false;
+      stopHornOnExit();
       if (root.removeEventListener) root.removeEventListener("bernie-3d-ready", onReady3D);
       if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf);
       unlockPage();

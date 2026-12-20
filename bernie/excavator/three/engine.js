@@ -122,6 +122,7 @@ class BernieExcavatorEngine {
     this.carrying = false;
     this.exhaustTimer = 0;
     this.actionAnim = null;
+    this.callbacks = {};
     this._tmpVec = new THREE.Vector3();
 
     this.controls.addEventListener('start', () => { this.userDraggingOrbit = true; });
@@ -200,10 +201,15 @@ class BernieExcavatorEngine {
     this.particles.sparkle(0, 2.2, 0.2, 28);
   }
 
-  enterPlayMode() {
+  setCallbacks(callbacks) {
+    this.callbacks = callbacks || {};
+  }
+
+  enterPlayMode(opts = {}) {
     this.mode = 'play';
     this.buildCelebrating = false;
     this.actionAnim = null;
+    if (opts && (opts.onScoop || opts.onDump)) this.callbacks = opts;
     this.controls.enabled = true;
     this.heldControls = { swing: 0, boom: 0, stick: 0, bucket: 0 };
     this._clearWorld();
@@ -310,6 +316,7 @@ class BernieExcavatorEngine {
           this.machine.setBucketLoad(1);
           const tip = this.machine.getBucketTipWorld(this._tmpVec);
           this.particles.dirtSplash(tip.x, Math.max(0.25, tip.y), tip.z, 22);
+          if (this.callbacks.onScoop) this.callbacks.onScoop();
         }
       } else {
         this.pose.boom = damp(this.pose.boom, 0.68, 6, dt);
@@ -338,6 +345,7 @@ class BernieExcavatorEngine {
           const tip = this.machine.getBucketTipWorld(this._tmpVec);
           this.particles.dirtSplash(tip.x, tip.y, tip.z, 22);
           this.particles.sparkle(tip.x, tip.y + 0.3, tip.z, 12);
+          if (this.callbacks.onDump) this.callbacks.onDump();
         }
       } else {
         this.pose.swing = damp(this.pose.swing, 0.08, 5, dt);

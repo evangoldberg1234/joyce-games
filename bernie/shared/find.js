@@ -60,6 +60,9 @@
     var alive = true;
     var advanceTimer = 0;
     var roundToken = 1;
+    var prizes = root.BerniePrizes;
+    var prizeStore = opts.prizes || (prizes && prizes.defaultStore ? prizes.defaultStore() : null);
+    var prizeMetric = category === "car-abc" ? "car_abc_match" : (category === "plugs" ? "plugs_match" : (category + "_match"));
 
     var wrap = el("div", "find-play");
     var scoreboardEl = el("div", "scoreboard");
@@ -68,6 +71,10 @@
     scoreboardEl.appendChild(makeScoreChip("streak", "🔥", 0));
     scoreboardEl.appendChild(makeScoreChip("total", "🎯", 0));
 
+    var prizeChip = (prizes && prizes.createProgressChip && prizeStore)
+      ? prizes.createProgressChip({ store: prizeStore, metric: prizeMetric, short: true })
+      : null;
+
     var top = el("div", "find-top");
     var prompt = el("p", "find-prompt");
     var speaker = el("button", "speaker");
@@ -75,6 +82,7 @@
     speaker.textContent = "🔊";
     speaker.setAttribute("aria-label", "Hear it");
     top.appendChild(prompt);
+    if (prizeChip) top.appendChild(prizeChip.el);
     top.appendChild(speaker);
 
     var strip = el("div", "abc-strip");
@@ -297,6 +305,7 @@
         return;
       }
       if (!result.earned) return;
+      if (root.BernieAudio && root.BernieAudio.unlock) root.BernieAudio.unlock();
       busy = true;
       var btn = buttonFor(id);
       if (btn) btn.classList.add("correct");
@@ -304,10 +313,36 @@
       var buttons = choices.querySelectorAll(".choice");
       var n;
       for (n = 0; n < buttons.length; n++) buttons[n].disabled = true;
-      advanceTimer = root.setTimeout(function () {
-        if (!alive) return;
-        loadItem(nextFromDeck());
-      }, 700);
+
+      var newlyWon = null;
+      if (prizeStore) {
+        var res = prizeStore.addProgress(prizeMetric, 1);
+        if (prizeChip) {
+          prizeChip.update();
+          prizeChip.flash();
+        }
+        newlyWon = res.newlyUnlocked && res.newlyUnlocked[0];
+      }
+
+      if (newlyWon && prizes && prizes.showWinModal) {
+        advanceTimer = root.setTimeout(function () {
+          if (!alive) return;
+          prizes.showWinModal(newlyWon, {
+            store: prizeStore,
+            buttonLabel: "Keep Playing!",
+            hubHref: "../index.html",
+            onContinue: function () {
+              if (!alive) return;
+              loadItem(nextFromDeck());
+            }
+          });
+        }, 380);
+      } else {
+        advanceTimer = root.setTimeout(function () {
+          if (!alive) return;
+          loadItem(nextFromDeck());
+        }, 700);
+      }
     }
 
     speaker.addEventListener("click", hear);

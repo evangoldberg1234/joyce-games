@@ -552,13 +552,37 @@
       paintPips();
       paintScoreboard();
       remember();
-      root.setTimeout(function () {
+
+      var prizeRes = null;
+      var prizes = root.BerniePrizes;
+      var prizeStore = opts.prizes || (prizes && prizes.defaultStore ? prizes.defaultStore() : null);
+      if (prizeStore && vehicle.id) {
+        prizeRes = prizeStore.addProgress(vehicle.id + "_build", 1);
+      }
+      var newlyWon = prizeRes && prizeRes.newlyUnlocked && prizeRes.newlyUnlocked[0];
+      var actionLabel = vehicle.id === "engine" ? "Rev it!" : (vehicle.id === "excavator" ? "Dig it!" : "Drive it!");
+
+      function proceed() {
         alive = false;
         if (advanceTimer) root.clearTimeout(advanceTimer);
         if (root.removeEventListener) root.removeEventListener("bernie-3d-ready", onReady3D);
         busy = false;
         if (opts.onDone) opts.onDone();
-      }, 2000);
+      }
+
+      root.setTimeout(function () {
+        if (!alive) return;
+        if (newlyWon && prizes && prizes.showWinModal) {
+          prizes.showWinModal(newlyWon, {
+            store: prizeStore,
+            buttonLabel: actionLabel,
+            hubHref: "../index.html",
+            onContinue: proceed
+          });
+        } else {
+          proceed();
+        }
+      }, newlyWon ? 1100 : 2000);
     }
 
     function advanceAfterMiss(missedRound) {
