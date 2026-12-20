@@ -1,4 +1,5 @@
-/* Playable 3D excavator: swing, boom, stick, bucket, scoop. Sounds only on tap. */
+/* Playable 3D excavator: smooth continuous hold-to-move hydraulics, scoop, dump, horn.
+   Sounds only on tap — zero autoplay. */
 (function (root) {
   function el(tag, className) {
     var node = document.createElement(tag);
@@ -66,15 +67,25 @@
 
     function addHold(label, icon, part, delta) {
       var btn = iconButton("tool-btn", icon, label);
+      var dir = delta >= 0 ? 1 : -1;
       btn.addEventListener("pointerdown", function (e) {
         e.preventDefault();
         btn.classList.add("held");
-        if (engine3d) engine3d.nudge(part, delta);
+        if (engine3d) {
+          if (engine3d.setControl) engine3d.setControl(part, dir);
+          else engine3d.nudge(part, delta);
+        }
       });
-      function stop() { btn.classList.remove("held"); }
+      function stop() {
+        btn.classList.remove("held");
+        if (engine3d && engine3d.setControl) engine3d.setControl(part, 0);
+      }
       btn.addEventListener("pointerup", stop);
       btn.addEventListener("pointerleave", stop);
       btn.addEventListener("pointercancel", stop);
+      btn.addEventListener("click", function (e) {
+        if (e && e.detail === 0 && engine3d) engine3d.nudge(part, delta);
+      });
       dock.appendChild(btn);
     }
 

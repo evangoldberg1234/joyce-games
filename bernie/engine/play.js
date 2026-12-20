@@ -1,4 +1,5 @@
-/* Playable 3D running engine. Rev sound plays only when the rev button is tapped. */
+/* Playable 3D running engine. Smooth tap-or-hold rev physics.
+   Rev sound plays ONLY when the rev/horn button is tapped — never autoplay. */
 (function (root) {
   function el(tag, className) {
     var node = document.createElement(tag);
@@ -28,16 +29,16 @@
       var osc = audio.createOscillator();
       var gain = audio.createGain();
       osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(70, t);
-      osc.frequency.exponentialRampToValueAtTime(180, t + 0.28);
-      osc.frequency.exponentialRampToValueAtTime(90, t + 0.55);
+      osc.frequency.setValueAtTime(72, t);
+      osc.frequency.exponentialRampToValueAtTime(195, t + 0.28);
+      osc.frequency.exponentialRampToValueAtTime(92, t + 0.56);
       gain.gain.setValueAtTime(0.0001, t);
       gain.gain.exponentialRampToValueAtTime(0.09, t + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.58);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
       osc.connect(gain);
       gain.connect(audio.destination);
       osc.start(t);
-      osc.stop(t + 0.6);
+      osc.stop(t + 0.62);
     } catch (err) { /* missing speaker should not block play */ }
   }
 
@@ -64,10 +65,23 @@
     });
 
     var rev = iconButton("scoop", "🏁", "Rev");
-    rev.addEventListener("click", function () {
+    rev.addEventListener("pointerdown", function () {
+      rev.classList.add("held");
       if (engine3d) engine3d.setRev(true);
+    });
+    function releaseRev() {
+      rev.classList.remove("held");
+      if (engine3d) engine3d.setRev(false);
+    }
+    rev.addEventListener("pointerup", releaseRev);
+    rev.addEventListener("pointerleave", releaseRev);
+    rev.addEventListener("pointercancel", releaseRev);
+    rev.addEventListener("click", function () {
+      if (engine3d && engine3d.blipRev) engine3d.blipRev();
+      else if (engine3d) engine3d.setRev(true);
       revSound();
     });
+
     var horn = iconButton("tool-btn horn-btn", "📯", "Horn");
     horn.addEventListener("click", function () {
       if (engine3d) engine3d.triggerHorn();
