@@ -623,7 +623,9 @@
   function createDeck(opts) {
     var options = opts || {};
     var category = options.category || "all";
-    var items = itemsForCategory(category);
+    var items = Array.isArray(options.items) && options.items.length
+      ? options.items.slice()
+      : itemsForCategory(category);
     var ids = items.map(function (it) { return it.id; });
     var byId = {};
     var i;
@@ -685,6 +687,12 @@
       }
       state.cursor += 1;
       var item = byId[nextId];
+      if (options.items) {
+        state.lastId = nextId;
+        state.lastKey = nextId;
+        saveEntry(state);
+        return item;
+      }
       var round = makeBankRound(random, item, {
         index: typeof dOpts.index === "number" ? dOpts.index : -1,
         previousKey: dOpts.previousKey || state.lastKey
@@ -736,14 +744,83 @@
     deck.reset();
   }
 
+  var EXCAVATOR_ORDER = [
+    { id: "tracks", name: "tracks" },
+    { id: "cab", name: "cab" },
+    { id: "counterweight", name: "counterweight" },
+    { id: "boom", name: "boom" },
+    { id: "stick", name: "stick" },
+    { id: "bucket", name: "bucket" }
+  ];
+
+  var ENGINE_ORDER = [
+    { id: "block", name: "engine block" },
+    { id: "pistons", name: "pistons" },
+    { id: "head", name: "cylinder head" },
+    { id: "intake", name: "air filter" },
+    { id: "turbo", name: "turbocharger" },
+    { id: "alternator", name: "alternator" },
+    { id: "exhaust", name: "exhaust" }
+  ];
+
+  function makeVehicleRound(rng, order, index, previousKey, category, categoryName) {
+    var random = rng || Math.random;
+    var answer = order[index];
+    var pool = [];
+    var i;
+    for (i = 0; i < order.length; i++) {
+      if (order[i].id !== answer.id) pool.push(order[i]);
+    }
+    var tries = 0;
+    var round;
+    do {
+      var picked = pair(random, pool, tries);
+      var choices = shuffle(random, [answer, picked[0], picked[1]]);
+      var ids = [answer.id, picked[0].id, picked[1].id].slice().sort();
+      round = {
+        index: index,
+        id: answer.id,
+        category: category,
+        categoryName: categoryName,
+        kind: category,
+        name: answer.name,
+        label: answer.name.charAt(0).toUpperCase() + answer.name.slice(1),
+        say: "Find the " + answer.name + "!",
+        answer: answer.id,
+        choices: choices.map(function (part) {
+          var choice = { id: part.id, name: part.name };
+          if (part.svg) choice.svg = part.svg;
+          return choice;
+        }),
+        key: ids.join("+")
+      };
+      tries += 1;
+    } while (round.key === previousKey && tries < 8);
+    return round;
+  }
+
+  function vehicleQuestions(order, category, categoryName) {
+    return {
+      order: order,
+      makeRound: function (rng, index, previousKey) {
+        return makeVehicleRound(rng, order, index, previousKey, category, categoryName);
+      },
+      createDeck: createDeck
+    };
+  }
+
   var api = {
     DECK_STORAGE_KEY: DECK_STORAGE_KEY,
     order: ORDER,
+    excavatorOrder: EXCAVATOR_ORDER,
+    engineOrder: ENGINE_ORDER,
     bank: BANK,
     categories: CATEGORIES,
     totalCount: ORDER.length + BANK.length,
     makeRound: makeRound,
+    makeVehicleRound: makeVehicleRound,
     makeBankRound: makeBankRound,
+    vehicleQuestions: vehicleQuestions,
     play: play,
     createDeck: createDeck,
     nextQuestion: nextQuestion,

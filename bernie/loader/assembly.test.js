@@ -97,10 +97,16 @@ assert.ok(world3dSrc.indexOf("createDirtMound") !== -1, "3D dirt mounds exist");
 assert.ok(world3dSrc.indexOf("makeSafetyCone") !== -1, "safety cones exist");
 assert.ok(world3dSrc.indexOf("makeTree") !== -1, "trees exist");
 
-/* Verify Bernie hub and videos pages stay intact */
+/* Verify Bernie hub links to the loader and the new games, with no YouTube videos page */
 var hubHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 assert.ok(hubHtml.indexOf('href="loader/index.html"') !== -1, "hub links to loader");
-assert.ok(hubHtml.indexOf('href="videos/index.html"') !== -1, "hub links to videos");
-assert.ok(fs.existsSync(path.join(__dirname, "..", "videos", "index.html")), "videos page exists");
+assert.ok(hubHtml.indexOf('href="excavator/index.html"') !== -1, "hub links to excavator");
+assert.ok(hubHtml.indexOf('href="engine/index.html"') !== -1, "hub links to engine");
+assert.ok(hubHtml.indexOf('href="car-abc/index.html"') !== -1, "hub links to car ABC");
+assert.ok(hubHtml.indexOf('href="plugs/index.html"') !== -1, "hub links to plugs");
+assert.strictEqual(hubHtml.indexOf("videos/index.html"), -1, "hub does not link to videos");
+assert.strictEqual(hubHtml.indexOf("youtube.com"), -1, "hub has no youtube.com");
+assert.strictEqual(hubHtml.indexOf("youtu.be"), -1, "hub has no youtu.be");
+assert.ok(!fs.existsSync(path.join(__dirname, "..", "videos")), "videos folder is gone");
 
 console.log("Bernie 3D loader assembly checks passed.");

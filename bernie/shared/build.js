@@ -129,7 +129,7 @@
     }
 
     function paintScoreboard() {
-      var cat = round && round.category ? round.category : "loader";
+      var cat = round && round.category ? round.category : (vehicle.id || "loader");
       var snap = scoreboard ? scoreboard.getStats(cat) : {
         overall: { correct: 0, total: 0, streak: 0, bestStreak: 0 },
         category: { correct: 0, total: 0, streak: 0, bestStreak: 0 }
@@ -244,6 +244,20 @@
       root.addEventListener("bernie-3d-ready", onReady3D);
     }
 
+    function partById(id) {
+      var i;
+      for (i = 0; i < vehicle.parts.length; i++) {
+        if (vehicle.parts[i].id === id) return vehicle.parts[i];
+      }
+      return null;
+    }
+
+    function tileSrc(id) {
+      var part = partById(id);
+      if (part && part.svg) return part.svg;
+      return "img/tile-" + id + ".webp";
+    }
+
     function paintPips() {
       pips.innerHTML = "";
       var order = questions.order;
@@ -252,7 +266,7 @@
         var on = placed.indexOf(order[i].id) !== -1;
         var pip = el("span", "pip" + (on ? " got" : ""));
         var icon = el("img", "pip-photo");
-        icon.src = "img/tile-" + order[i].id + ".webp";
+        icon.src = tileSrc(order[i].id);
         icon.alt = "";
         icon.draggable = false;
         pip.appendChild(icon);
@@ -284,7 +298,7 @@
           btn.appendChild(emo);
         } else {
           var img = el("img", "choice-photo");
-          img.src = "img/tile-" + choice.id + ".webp";
+          img.src = choice.svg || tileSrc(choice.id);
           img.alt = "";
           img.draggable = false;
           btn.appendChild(img);
@@ -321,7 +335,7 @@
     function remember() {
       wrap.dataset.answer = round ? round.answer : "";
       wrap.dataset.say = round ? round.say : "";
-      wrap.dataset.category = round && round.category ? round.category : "loader";
+      wrap.dataset.category = round && round.category ? round.category : (vehicle.id || "loader");
       wrap.dataset.placed = String(placed.length);
     }
 
@@ -346,7 +360,8 @@
     }
 
     function paintCategoryChip() {
-      if (!started || !round || !round.category || round.category === "loader") {
+      var vehicleCat = vehicle.id || "loader";
+      if (!started || !round || !round.category || round.category === "loader" || round.category === vehicleCat) {
         catChip.hidden = true;
         catChip.textContent = "";
         return;
@@ -592,7 +607,7 @@
       var isCorrect = id === round.answer;
       var result = root.BernieGuess.answer(guess, isCorrect);
       if (result.ignore || result.revoke) return;
-      var cat = round.category || "loader";
+      var cat = round.category || vehicle.id || "loader";
       if (scoreboard) scoreboard.record(cat, isCorrect);
       paintScoreboard();
       if (result.wrong) {

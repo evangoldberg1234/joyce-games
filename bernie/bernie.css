@@ -4,6 +4,13 @@ body.bernie {
   background: linear-gradient(180deg, #b7e4ff 0%, #7ec8f0 42%, #e7c07a 42%, #c48a45 100%);
 }
 
+body.game.bernie > .app.hub {
+  width: 100%;
+  max-width: none;
+  overflow: hidden;
+  height: 100%;
+}
+
 .bernie-app {
   display: flex;
   flex-direction: column;
@@ -31,10 +38,15 @@ body.bernie {
 }
 
 .hub {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  align-content: stretch;
 }
 
 .pic {
@@ -43,24 +55,65 @@ body.bernie {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 220px;
-  padding: 16px;
+  min-height: 0;
+  min-width: 0;
+  padding: 12px 10px;
   border: 5px solid #8a5a12;
-  border-radius: 32px;
-  background: #fff8e4;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fffdf4 0%, #fff3d4 100%);
   color: #5a3a08;
   text-decoration: none;
-  box-shadow: 0 8px 0 #8a5a12;
+  box-shadow: 0 7px 0 #8a5a12, 0 12px 22px rgba(45, 28, 6, 0.16);
+  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 0.14s ease, filter 0.16s ease;
+}
+
+.pic:active {
+  transform: translateY(5px) scale(0.985);
+  box-shadow: 0 2px 0 #8a5a12, 0 4px 10px rgba(45, 28, 6, 0.14);
+}
+
+.pic:nth-child(5) {
+  grid-column: 1 / -1;
 }
 
 .pic-art {
-  font-size: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 156px);
+  height: clamp(54px, 11vh, 112px);
   line-height: 1;
 }
 
+.pic-art svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(40, 26, 6, 0.16));
+  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.pic:hover .pic-art svg {
+  transform: scale(1.05);
+}
+
 .pic-name {
-  font-size: 36px;
+  font-size: clamp(18px, 3.4vw, 32px);
   font-weight: 800;
+  text-align: center;
+  line-height: 1.1;
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  .hub {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .pic:nth-child(5) {
+    grid-column: auto;
+  }
 }
 
 .vids {
@@ -1257,10 +1310,10 @@ body.is-driving .scene {
 }
 
 @media (max-width: 520px) {
-  .pic-name { font-size: 32px; }
+  .pic-name { font-size: 18px; }
   .vid-name { font-size: 24px; }
-  .pic { min-height: 180px; }
-  .pic-art { font-size: 76px; }
+  .pic { min-height: 0; padding: 8px 6px; }
+  .pic-art { width: min(100%, 108px); height: clamp(46px, 9vh, 72px); }
   .big-emoji { font-size: 56px; }
   .earn-label { font-size: 22px; }
   .rig { width: min(62vw, 280px); }
@@ -2059,5 +2112,321 @@ body.loader-page[data-three="1"] .build .wheel-tag {
 
   .choice-emoji {
     font-size: 46px;
+  }
+}
+
+/* Find games: Car Parts ABC and Plug Match */
+body.find-page > .app.bernie-app {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  overflow: hidden;
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+}
+
+body.find-page .stage,
+body.find-page .find-play {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.find-play {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.find-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-right: 118px;
+}
+
+.find-prompt {
+  margin: 0;
+  flex: 1 1 auto;
+  color: #5a3a08;
+  font-size: clamp(22px, 4.4vw, 36px);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.find-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-height: 72px;
+  padding: 8px;
+  border: 4px solid #8a5a12;
+  border-radius: 24px;
+  background: rgba(255, 248, 228, 0.94);
+  overflow: hidden;
+}
+
+.find-target svg,
+.find-target img {
+  width: auto;
+  height: auto;
+  max-width: min(100%, 280px);
+  max-height: min(28vh, 180px);
+  object-fit: contain;
+}
+
+.find-letter {
+  margin: 0;
+  color: #5a3a08;
+  font-size: clamp(36px, 8vw, 64px);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.abc-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow: visible;
+  padding: 2px 0 4px;
+}
+
+.abc-jump {
+  flex: 0 0 auto;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 3px solid #8a5a12;
+  border-radius: 12px;
+  background: #ffe14a;
+  color: #5a3a08;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.abc-jump.on {
+  background: #fff8e4;
+  box-shadow: 0 0 0 3px #f0b429;
+}
+
+.find-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.find-choices .choice {
+  min-width: 0;
+  min-height: clamp(88px, 16vh, 140px);
+  padding: 6px;
+}
+
+.find-choices .choice-svg,
+.find-choices .choice-photo {
+  width: 94%;
+  height: 94%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.find-note {
+  margin: 0;
+  min-height: 22px;
+  text-align: center;
+  color: #6a3e12;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+@media (orientation: landscape) and (min-width: 800px) {
+  .find-play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 38%);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .find-top,
+  .abc-strip,
+  .find-note {
+    grid-column: 1 / -1;
+  }
+
+  .find-target {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .find-choices {
+    grid-column: 2;
+    grid-row: 3;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .find-top { padding-right: 96px; }
+  .find-prompt { font-size: 20px; }
+  .find-letter { display: none; }
+  .find-target svg,
+  .find-target img { max-height: min(16vh, 96px); }
+  .abc-jump { min-width: 30px; min-height: 30px; font-size: 13px; }
+  .find-choices .choice { min-height: 78px; }
+  .find-page .back { min-width: 64px; min-height: 52px; font-size: 22px; }
+}
+
+/* Excavator / engine play docks reuse the 3D toddler HUD */
+.machine-dock.drive-bar.dock-3d {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+}
+
+.machine-dock.drive-bar.dock-3d .tool-btn,
+.machine-dock.drive-bar.dock-3d .scoop,
+.machine-dock.drive-bar.dock-3d .speaker,
+.machine-dock.drive-bar.dock-3d .again {
+  flex: 0 0 auto;
+  min-height: 54px;
+  min-width: 68px;
+  font-size: 20px;
+}
+
+.machine-dock.drive-bar.dock-3d .again {
+  padding: 6px 20px;
+}
+
+.machine-play {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.machine-play .scene {
+  flex: 1 1 auto;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* Smooth springy micro-animations for Car Parts ABC & Plug Match */
+.find-target {
+  transition: border-color 0.2s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
+  box-shadow: 0 5px 0 rgba(138, 90, 18, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.8);
+}
+
+.find-target.round-in {
+  animation: find-card-in 0.32s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.find-choices.round-in .choice {
+  animation: find-choice-in 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.find-choices.round-in .choice:nth-child(2) { animation-delay: 0.03s; }
+.find-choices.round-in .choice:nth-child(3) { animation-delay: 0.06s; }
+.find-choices.round-in .choice:nth-child(4) { animation-delay: 0.09s; }
+
+.find-choices .choice {
+  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 0.16s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.find-choices .choice:active:not(:disabled) {
+  transform: translateY(4px) scale(0.975);
+  box-shadow: 0 1px 0 #8a5a12;
+}
+
+.find-choices .choice.correct {
+  background: linear-gradient(180deg, #ecfdf5 0%, #bbf7d0 100%);
+  border-color: #15803d;
+  box-shadow: 0 5px 0 #15803d, 0 0 22px rgba(34, 197, 94, 0.55);
+  animation: find-correct-pop 0.42s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
+.find-target.snap-ok {
+  border-color: #15803d;
+  box-shadow: 0 6px 0 rgba(21, 128, 61, 0.4), 0 0 26px rgba(34, 197, 94, 0.55);
+  transform: scale(1.03);
+}
+
+.find-choices .choice.wiggle {
+  animation: find-gentle-miss 0.36s ease;
+  border-color: #dc2626;
+}
+
+.abc-jump {
+  transition: transform 0.12s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.abc-jump:active {
+  transform: translateY(2px) scale(0.94);
+}
+
+@keyframes find-card-in {
+  0% { opacity: 0.35; transform: scale(0.92) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes find-choice-in {
+  0% { opacity: 0; transform: scale(0.88) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes find-correct-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.07); }
+  100% { transform: scale(1.02); }
+}
+
+@keyframes find-gentle-miss {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-6px); }
+  55% { transform: translateX(6px); }
+  80% { transform: translateX(-3px); }
+}
+
+@media (max-width: 520px) {
+  .machine-dock {
+    gap: 5px;
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom));
+  }
+  .machine-dock .tool-btn,
+  .machine-dock .scoop,
+  .machine-dock .speaker,
+  .machine-dock .again {
+    min-height: 46px;
+    min-width: 56px;
+    font-size: 15px;
+    padding: 4px 6px;
+  }
+  .machine-dock .tool-btn .btn-icon {
+    font-size: 18px;
+  }
+  .machine-dock .tool-btn .btn-label {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pic,
+  .pic-art svg,
+  .find-target,
+  .find-choices .choice,
+  .find-target.round-in,
+  .find-choices.round-in .choice,
+  .find-choices .choice.correct,
+  .find-choices .choice.wiggle {
+    animation: none;
+    transition: none;
   }
 }
