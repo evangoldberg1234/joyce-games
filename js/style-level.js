@@ -75,6 +75,11 @@
       older: "Photograph one worksheet. Correct work can earn stars.",
       advanced: "Submit a photograph of one worksheet. Accurate work can earn stars."
     },
+    "game.worksheets": {
+      young: "Write on real paper math sheets with a pencil. Turn them in when you're done.",
+      older: "Paper math worksheets you write on with a pencil. Turn in a section when you finish.",
+      advanced: "Real paper math sheets. Write your work with a pencil, then turn it in for grading."
+    },
     "game.animals": {
       young: "A crossword and a number puzzle, with animals.",
       older: "A crossword and a Sudoku, with animals, letters, and numbers.",
