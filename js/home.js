@@ -15,6 +15,7 @@
     "practice/index.html": "game.practice",
     "books/index.html": "game.books",
     "homework/index.html": "game.homework",
+    "worksheets/index.html": "game.worksheets",
     "animal-puzzle/index.html": "game.animals",
     "ice-cream-scoop/index.html": "game.icecream",
     "spa-salon/index.html": "game.spa",

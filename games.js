@@ -32,6 +32,13 @@ const JOYCE_GAMES = [
     accent: "#c5ecff"
   },
   {
+    title: "Math Worksheets",
+    emoji: "✏️",
+    about: "Real paper math sheets. Write your work with a pencil, then turn it in for grading.",
+    href: "worksheets/index.html",
+    accent: "#ffe8b6"
+  },
+  {
     title: "Animal Puzzle",
     emoji: "🦊",
     about: "A crossword beside a Sudoku, built from animals, letters, and digits.",
