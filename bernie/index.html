@@ -19,6 +19,8 @@
 </head>
 <body class="game bernie">
   <main class="app bernie-app hub">
+    <section id="trophy-shelf" class="trophy-shelf" aria-label="Bernie's Trophies"></section>
+    <div class="hub-games">
     <a class="pic" href="loader/index.html">
       <span class="pic-art" aria-hidden="true">
         <svg viewBox="0 0 120 88" xmlns="http://www.w3.org/2000/svg">
@@ -164,7 +166,19 @@
       </span>
       <span class="pic-name">Grow Excavator</span>
     </a>
+    </div>
   </main>
+  <script src="shared/prizes.js"></script>
+  <script>
+    if (window.BerniePrizes && window.BerniePrizes.renderShelf) {
+      window.BerniePrizes.renderShelf(document.getElementById("trophy-shelf"));
+    }
+    window.addEventListener("pageshow", function () {
+      if (window.BerniePrizes && window.BerniePrizes.renderShelf) {
+        window.BerniePrizes.renderShelf(document.getElementById("trophy-shelf"));
+      }
+    });
+  </script>
   <script src="../js/kid-switch.js"></script>
 </body>
 </html>

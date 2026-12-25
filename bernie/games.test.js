@@ -190,10 +190,14 @@ function read(rel) {
 });
 
 assert.ok(read("shared/find.js").indexOf("speaker.addEventListener(\"click\", hear)") !== -1, "find speech is tap-only");
-assert.ok(read("excavator/play.js").indexOf("AudioContext") !== -1, "excavator horn exists");
+assert.ok(read("shared/audio.js").indexOf("AudioContext") !== -1, "shared BernieAudio exists");
+assert.ok(read("excavator/play.js").indexOf("BernieAudio") !== -1, "excavator horn uses BernieAudio");
 assert.ok(read("engine/play.js").indexOf("revSound") !== -1, "engine rev exists");
+assert.ok(read("engine/play.js").indexOf("BernieAudio") !== -1, "engine rev uses BernieAudio");
+assert.ok(read("engine/play.js").indexOf("rpm-gauge") !== -1, "engine RPM gauge exists");
 assert.strictEqual(read("excavator/three/engine.js").indexOf("AudioContext"), -1, "excavator 3D never autoplays");
 assert.strictEqual(read("engine/three/engine.js").indexOf("AudioContext"), -1, "engine 3D never autoplays");
+assert.ok(read("shared/prizes.js").indexOf("PRIZES") !== -1, "prize shelf module exists");
 assert.ok(read("excavator/index.html").indexOf("three/engine.js") !== -1);
 assert.ok(read("engine/index.html").indexOf("three/engine.js") !== -1);
 assert.ok(read("excavator/index.html").indexOf("https://") === -1);

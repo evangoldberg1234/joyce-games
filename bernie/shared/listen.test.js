@@ -170,15 +170,31 @@ function installBrowser() {
   };
 
   global.audioMade = 0;
+  function makeParam() {
+    return {
+      value: 0,
+      setValueAtTime: function (v) { this.value = v; },
+      linearRampToValueAtTime: function (v) { this.value = v; },
+      exponentialRampToValueAtTime: function (v) { this.value = v; },
+      setTargetAtTime: function (v) { this.value = v; },
+      cancelScheduledValues: function () {}
+    };
+  }
   function AudioCtx() {
     global.audioMade += 1;
+    this.state = "running";
+    this.sampleRate = 44100;
     this.currentTime = 0;
     this.destination = {};
+    this.resume = function () {};
     this.createOscillator = function () {
       return {
         type: "",
-        frequency: { value: 0 },
+        frequency: makeParam(),
+        detune: makeParam(),
+        setPeriodicWave: function () {},
         connect: function () {},
+        disconnect: function () {},
         start: function () {},
         stop: function () {}
       };
@@ -186,11 +202,36 @@ function installBrowser() {
     this.createGain = function () {
       return {
         connect: function () {},
-        gain: {
-          setValueAtTime: function () {},
-          exponentialRampToValueAtTime: function () {}
-        }
+        disconnect: function () {},
+        gain: makeParam()
       };
+    };
+    this.createBiquadFilter = function () {
+      return {
+        type: "",
+        frequency: makeParam(),
+        Q: makeParam(),
+        gain: makeParam(),
+        connect: function () {},
+        disconnect: function () {}
+      };
+    };
+    this.createWaveShaper = function () {
+      return { curve: null, oversample: "none", connect: function () {}, disconnect: function () {} };
+    };
+    this.createDynamicsCompressor = function () {
+      return {
+        threshold: makeParam(), knee: makeParam(), ratio: makeParam(),
+        attack: makeParam(), release: makeParam(),
+        connect: function () {}, disconnect: function () {}
+      };
+    };
+    this.createPeriodicWave = function () { return {}; };
+    this.createBuffer = function (_ch, len) {
+      return { sampleRate: 44100, getChannelData: function () { return new Float32Array(len); } };
+    };
+    this.createBufferSource = function () {
+      return { buffer: null, loop: false, connect: function () {}, disconnect: function () {}, start: function () {}, stop: function () {} };
     };
   }
   global.AudioContext = AudioCtx;
@@ -238,6 +279,7 @@ installBrowser();
 var questions = require("./questions.js");
 require("./guess.js");
 require("./scoreboard.js");
+require("./audio.js");
 require("./speak.js");
 require("./build.js");
 require("./drive.js");
@@ -566,8 +608,10 @@ assert.strictEqual(scoreboardSrc.indexOf("AudioContext"), -1, "scoreboard has no
 assert.strictEqual(scoreboardSrc.indexOf("speechSynthesis"), -1, "scoreboard has no speech");
 assert.ok(eachHit(buildSrc, "speak.", ["hear"]) > 0);
 assert.ok(eachHit(driveSrc, "speak.", ["hear"]) > 0);
-assert.ok(eachHit(driveSrc, "AudioContext", ["honk"]) > 0);
-assert.ok(eachHit(driveSrc, "createOscillator", ["honk"]) > 0);
-assert.strictEqual(nearestFunction(driveSrc, driveSrc.indexOf("honk();")), "hear");
+assert.strictEqual(driveSrc.indexOf("AudioContext"), -1, "drive.js delegates audio to BernieAudio");
+assert.ok(eachHit(driveSrc, "BernieAudio", ["honk", "startHornHold", "stopHornHold", "stopHornOnExit"]) > 0);
+var audioSrc = fs.readFileSync(path.join(__dirname, "audio.js"), "utf8");
+assert.ok(audioSrc.indexOf("createOscillator") !== -1, "audio.js synthesizes horn and engine");
+assert.strictEqual(nearestFunction(driveSrc, driveSrc.indexOf("honk(true);")), "hear");
 
 console.log("Bernie listen-loop checks passed.");

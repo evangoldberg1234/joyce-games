@@ -83,6 +83,15 @@ class BernieEngineEngine {
     this.revHeld = false;
     this.running = false;
     this.rpm = 0;
+    this.displayRpm = 860;
+    this.boostPsi = 0;
+    this.throttle = 0;
+    this.limiterPhase = 0;
+    this.limiterCut = false;
+    this.peakBoostSinceThrottle = 0;
+    this.pendingBlowOff = 0;
+    this.blipBoostTimer = 0;
+    this.telemetryListener = null;
     this.exhaustTimer = 0;
     this._tmpVec = new THREE.Vector3();
 
@@ -199,23 +208,56 @@ class BernieEngineEngine {
     this.worldGroup.add(this.machine.root);
     this.running = true;
     this.revHeld = false;
-    this.rpm = 0.42; // smooth gentle idle motion!
+    this.displayRpm = 860;
+    this.boostPsi = 0;
+    this.throttle = 0;
+    this.limiterCut = false;
+    this.limiterPhase = 0;
+    this.peakBoostSinceThrottle = 0;
+    this.pendingBlowOff = 0;
+    this.blipBoostTimer = 0;
+    this.rpm = 0.34; // smooth gentle idle motion!
     this.machine.setRunning(true, this.rpm);
     this.buildOrbitAngle = 0.72;
     this._snapCamera(true);
   }
 
+  setTelemetryListener(fn) {
+    this.telemetryListener = typeof fn === 'function' ? fn : null;
+  }
+
+  getTelemetry() {
+    const redline = this.displayRpm >= 6500;
+    return {
+      rpm: Math.round(this.displayRpm),
+      normalizedRpm: this.rpm,
+      boostPsi: Number(this.boostPsi.toFixed(1)),
+      throttle: Number(this.throttle.toFixed(2)),
+      redline,
+      limiterCut: this.limiterCut,
+      blowOffIntensity: this.pendingBlowOff
+    };
+  }
+
   setRev(on) {
-    this.revHeld = !!on;
+    const next = !!on;
+    if (this.revHeld && !next && this.boostPsi >= 3.2) {
+      this.pendingBlowOff = Math.max(this.pendingBlowOff, Math.min(1, this.boostPsi / 14));
+    }
+    this.revHeld = next;
     this.running = true;
-    if (on) this.rpm = Math.min(1.85, Math.max(0.85, this.rpm + 0.55));
-    if (this.machine) this.machine.setRunning(true, this.rpm);
+    if (next) {
+      this.blipBoostTimer = 0;
+    }
   }
 
   blipRev() {
     this.running = true;
-    this.rpm = Math.min(1.9, Math.max(1.15, this.rpm + 0.75));
+    this.blipBoostTimer = 0.32;
+    this.displayRpm = Math.min(7350, Math.max(this.displayRpm + 2400, 4800));
+    this.boostPsi = Math.max(this.boostPsi, 9.5);
     if (this.machine) {
+      this.rpm = 0.25 + ((this.displayRpm - 800) / 7000) * 1.65;
       this.machine.setRunning(true, this.rpm);
       this.machine.triggerBounce();
     }
@@ -241,13 +283,53 @@ class BernieEngineEngine {
     }
 
     if (this.mode === 'play' && this.machine) {
-      const idleFloor = 0.34;
-      if (this.revHeld) {
-        this.rpm = damp(this.rpm, 1.85, 3.8, dt);
-      } else {
-        this.rpm = damp(this.rpm, idleFloor, 1.5, dt);
+      const wasBlipping = this.blipBoostTimer > 0;
+      if (this.blipBoostTimer > 0) this.blipBoostTimer = Math.max(0, this.blipBoostTimer - dt);
+      if (wasBlipping && this.blipBoostTimer === 0 && !this.revHeld && this.boostPsi >= 3.2) {
+        this.pendingBlowOff = Math.max(this.pendingBlowOff, Math.min(1, this.boostPsi / 14));
       }
+
+      const activeThrottle = this.revHeld || this.blipBoostTimer > 0;
+      this.throttle = damp(this.throttle, activeThrottle ? 1 : 0, activeThrottle ? 12 : 10, dt);
+
+      const idleRpm = 860 + Math.sin(this.elapsed * 7.3) * 18 + Math.sin(this.elapsed * 19.1) * 9;
+      if (activeThrottle) {
+        /* Faster spool through mid-range once turbo builds boost */
+        const spoolAccel = 3.2 + (this.boostPsi / 18) * 2.2;
+        const targetRpm = 7700;
+        this.displayRpm = damp(this.displayRpm, targetRpm, spoolAccel, dt);
+
+        if (this.displayRpm >= 7380) {
+          /* Authentic redline rev-limiter fuel-cut bounce */
+          this.limiterPhase += dt * 15.5;
+          const wave = Math.sin(this.limiterPhase * Math.PI * 2);
+          this.limiterCut = wave > 0.25;
+          this.displayRpm = this.limiterCut
+            ? Math.max(7180, this.displayRpm - dt * 1950)
+            : Math.min(7650, this.displayRpm + dt * 1200);
+        } else {
+          this.limiterCut = false;
+          this.limiterPhase = 0;
+        }
+
+        const boostTarget = Math.max(0, Math.min(17.8, ((this.displayRpm - 1900) / 4800) * 17.8));
+        this.boostPsi = damp(this.boostPsi, boostTarget, 4.4, dt);
+        this.peakBoostSinceThrottle = Math.max(this.peakBoostSinceThrottle, this.boostPsi);
+      } else {
+        this.limiterCut = false;
+        this.limiterPhase = 0;
+        this.displayRpm = damp(this.displayRpm, idleRpm, 2.35, dt);
+        this.boostPsi = damp(this.boostPsi, 0, 6.2, dt);
+        this.peakBoostSinceThrottle = 0;
+      }
+
+      this.rpm = 0.25 + ((Math.max(800, this.displayRpm) - 800) / 7000) * 1.65;
       this.machine.setRunning(true, this.rpm);
+
+      if (this.telemetryListener) {
+        this.telemetryListener(this.getTelemetry());
+      }
+      this.pendingBlowOff = 0;
 
       this.exhaustTimer -= dt * (0.65 + this.rpm * 1.4);
       if (this.exhaustTimer <= 0) {
