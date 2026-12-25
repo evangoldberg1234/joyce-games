@@ -54,7 +54,7 @@ allFiles.forEach(function (file) {
 assert.ok(!fs.existsSync(path.join(bernieRoot, "videos")), "videos folder removed");
 
 var hub = fs.readFileSync(path.join(bernieRoot, "index.html"), "utf8");
-["loader/index.html", "excavator/index.html", "engine/index.html", "car-abc/index.html", "plugs/index.html"].forEach(function (href) {
+["loader/index.html", "excavator/index.html", "engine/index.html", "car-abc/index.html", "plugs/index.html", "loader-grow/index.html"].forEach(function (href) {
   assert.ok(hub.indexOf(href) !== -1, "hub links to " + href);
 });
 

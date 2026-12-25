@@ -1,0 +1,619 @@
+/* Math Tetris — Vibrant gem-arcade layout for iPad Safari (1024x768) and Z Fold 8 cover (360x780). */
+
+.mt-body {
+  margin: 0;
+  padding: 0;
+  background: radial-gradient(circle at 20% 10%, #3a237a 0%, #1d1440 48%, #0f0a26 100%);
+  color: #f8f5ff;
+  font-family: "Chalkboard SE", "Trebuchet MS", "Segoe UI", sans-serif;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mt-top {
+  position: relative;
+  z-index: 10;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+  background: rgba(20, 12, 48, 0.92);
+  border-bottom: 3px solid #ffd60a;
+}
+
+.mt-top-left,
+.mt-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.mt-back,
+.mt-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 2.5px solid #ffd60a;
+  background: #fff;
+  color: #2c1759;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.mt-icon-btn {
+  padding: 0 10px;
+  font-size: 18px;
+}
+
+.mt-title-pill {
+  font-size: clamp(16px, 2.4vw, 22px);
+  font-weight: 900;
+  color: #ffe066;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Main play layout */
+.mt-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  gap: 8px;
+  overflow: hidden;
+}
+
+.mt-mini-stats {
+  display: none;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mt-stat-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 214, 10, 0.45);
+}
+
+.mt-stat-chip span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #cbb8ff;
+  line-height: 1.1;
+}
+
+.mt-stat-chip strong {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffe066;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-arena {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(140px, 190px) minmax(0, 1fr) minmax(140px, 190px);
+  gap: 14px;
+  align-items: stretch;
+  justify-items: center;
+}
+
+.mt-side {
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mt-box {
+  background: rgba(255, 255, 255, 0.09);
+  border: 3px solid rgba(255, 214, 10, 0.55);
+  border-radius: 18px;
+  padding: 8px 10px;
+  text-align: center;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.mt-box-label {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #cbb8ff;
+  margin-bottom: 4px;
+}
+
+.mt-mini-canvas {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 120px;
+  height: auto;
+}
+
+.mt-hud-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mt-hud-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mt-hud-row span {
+  font-size: 12px;
+  font-weight: 800;
+  color: #cbb8ff;
+  text-transform: uppercase;
+}
+
+.mt-hud-row strong {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffe066;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-round-progress {
+  margin-top: 2px;
+}
+
+.mt-progress-track {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(15, 10, 38, 0.7);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.mt-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #28d7ff, #ffd60a, #ff70a6);
+  transition: width 0.22s ease;
+}
+
+.mt-progress-note {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #b8ffcf;
+}
+
+.mt-keys-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #d7cbff;
+  text-align: left;
+  padding: 8px 10px;
+}
+
+.mt-keys-hint kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 800;
+  color: #ffe066;
+}
+
+.mt-board-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mt-board-canvas {
+  display: block;
+  border-radius: 16px;
+  border: 4px solid #ffd60a;
+  background: #120c2d;
+  box-shadow: 0 0 28px rgba(177, 76, 255, 0.42), 0 8px 0 #26125c;
+  touch-action: none;
+}
+
+/* Tactile touch controls deck — visible on both iPad & phones */
+.mt-controls {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mt-ctrl-btn {
+  min-height: 54px;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 16px;
+  border: 3px solid #2c1759;
+  background: linear-gradient(180deg, #fffdf9 0%, #e9ddff 100%);
+  color: #2c1759;
+  font-size: 16px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  box-shadow: 0 4px 0 #4d2a9e;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.mt-ctrl-btn .ico {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.mt-ctrl-btn .lbl {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.mt-ctrl-btn.is-rotate {
+  background: linear-gradient(180deg, #ffe97a 0%, #ffb703 100%);
+  box-shadow: 0 4px 0 #8a5600;
+}
+
+.mt-ctrl-btn.is-drop {
+  background: linear-gradient(180deg, #ff99c2 0%, #ff4d88 100%);
+  color: #fff;
+  box-shadow: 0 4px 0 #8c113d;
+}
+
+.mt-ctrl-btn.is-hold {
+  background: linear-gradient(180deg, #a3f7d8 0%, #2ec4b6 100%);
+  box-shadow: 0 4px 0 #0e6b63;
+}
+
+.mt-ctrl-btn:active,
+.mt-ctrl-btn.is-down {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #2c1759;
+  filter: brightness(1.06);
+}
+
+/* Overlays: Start, Math Round Break, Pause, Game Over */
+.mt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(16, 9, 40, 0.78);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.mt-overlay[hidden] {
+  display: none !important;
+}
+
+.mt-modal {
+  width: min(500px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 26px;
+  border: 5px solid #ffd60a;
+  background: linear-gradient(180deg, #fffdf9 0%, #f1eaff 100%);
+  color: #26125c;
+  padding: 18px 20px;
+  text-align: center;
+  box-shadow: 0 10px 0 #26125c, 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.mt-kicker {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #ede9fe;
+  border: 2.5px solid #6b21a8;
+  color: #5b21b6;
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.mt-modal h1,
+.mt-modal h2 {
+  margin: 4px 0 8px;
+  font-size: clamp(26px, 5vw, 36px);
+  line-height: 1.08;
+  color: #4c1d95;
+  text-shadow: none;
+  letter-spacing: 0;
+}
+
+.mt-modal p {
+  margin: 6px 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #4a3575;
+}
+
+.mt-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mt-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fef08a;
+  border: 2px solid #9a6b00;
+  color: #5c3a00;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.mt-badge.is-streak {
+  background: #d1fae5;
+  border-color: #047857;
+  color: #064e3b;
+}
+
+.mt-question-box {
+  margin: 8px 0 14px;
+  padding: 16px 12px;
+  border-radius: 20px;
+  background: #221054;
+  color: #ffe066;
+  border: 3.5px solid #b14cff;
+  font-size: clamp(24px, 5.5vw, 34px);
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+
+.mt-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mt-choice {
+  min-height: 60px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  border: 3.5px solid #3a1d5c;
+  background: #fff;
+  color: #26125c;
+  font-size: 22px;
+  font-weight: 900;
+  box-shadow: 0 5px 0 #3a1d5c;
+  cursor: pointer;
+}
+
+.mt-choice:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #3a1d5c;
+}
+
+.mt-choice.is-correct {
+  background: #4ade80;
+  border-color: #14532d;
+  color: #052e16;
+  box-shadow: 0 5px 0 #14532d;
+}
+
+.mt-choice.is-wrong {
+  background: #fecaca;
+  border-color: #991b1b;
+  color: #7f1d1d;
+  box-shadow: 0 5px 0 #991b1b;
+}
+
+.mt-feedback {
+  min-height: 28px;
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  background: #fff3c4;
+  border: 2px solid #d97706;
+  color: #78350f;
+}
+
+.mt-feedback.is-good {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+}
+
+.mt-feedback[hidden] {
+  display: none;
+}
+
+.mt-primary-btn,
+.mt-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  padding: 10px 26px;
+  border-radius: 999px;
+  border: 4px solid #26125c;
+  font-size: 20px;
+  font-weight: 900;
+  cursor: pointer;
+  margin: 4px;
+}
+
+.mt-primary-btn {
+  background: linear-gradient(180deg, #52e577 0%, #22c55e 100%);
+  color: #052e16;
+  box-shadow: 0 5px 0 #14532d;
+}
+
+.mt-secondary-btn {
+  background: #fff;
+  color: #26125c;
+  box-shadow: 0 5px 0 #26125c;
+}
+
+.mt-primary-btn:active,
+.mt-secondary-btn:active {
+  transform: translateY(3px);
+}
+
+.mt-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Portrait phone & Z Fold 8 cover (360x780) layout */
+@media (max-width: 720px) {
+  .mt-top {
+    padding: max(4px, env(safe-area-inset-top)) 8px 4px 8px;
+    gap: 6px;
+  }
+
+  .mt-back {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+
+  .mt-icon-btn {
+    min-height: 40px;
+    min-width: 40px;
+    font-size: 16px;
+  }
+
+  .mt-main {
+    padding: 6px 6px max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .mt-mini-stats {
+    display: flex;
+  }
+
+  .mt-arena {
+    grid-template-columns: 64px minmax(0, 1fr) 64px;
+    gap: 6px;
+    align-items: start;
+  }
+
+  .mt-side {
+    gap: 6px;
+  }
+
+  .mt-box {
+    padding: 5px 4px;
+    border-radius: 12px;
+    border-width: 2px;
+  }
+
+  .mt-box-label {
+    font-size: 10px;
+    margin-bottom: 2px;
+  }
+
+  .mt-hud-box,
+  .mt-keys-hint {
+    display: none;
+  }
+
+  .mt-controls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mt-ctrl-btn {
+    min-height: 54px;
+    border-radius: 14px;
+    border-width: 2.5px;
+    box-shadow: 0 3px 0 #4d2a9e;
+  }
+
+  .mt-modal {
+    padding: 14px 14px;
+    border-radius: 22px;
+    border-width: 4px;
+  }
+
+  .mt-choice {
+    min-height: 56px;
+    font-size: 20px;
+  }
+}
+
+/* Fold 8 narrow cover tiny extra polish */
+@media (max-width: 390px) {
+  .mt-title-pill {
+    font-size: 15px;
+  }
+  .mt-arena {
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    gap: 4px;
+  }
+  .mt-ctrl-btn {
+    min-height: 50px;
+  }
+  .mt-stat-chip strong {
+    font-size: 14px;
+  }
+}

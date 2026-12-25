@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Loader to Excavator">
+  <meta name="theme-color" content="#f0b429">
+  <title>Loader to Excavator · Bernie</title>
+  <link rel="icon" href="../../apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <link rel="stylesheet" href="../../css/site.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="../../css/fit.css">
+  <script src="../../js/fit.js"></script>
+</head>
+<body class="game bl-body" data-page="Loader to Excavator">
+  <main class="bl-app">
+    <header class="bl-top">
+      <a class="bl-back" href="../index.html" aria-label="Back to Bernie">←</a>
+      <div class="bl-meter-card" aria-label="Grow meter">
+        <div id="stage-dots" class="bl-meter-stages" aria-hidden="true">
+          <span class="bl-stage-dot is-reached is-current" title="Skid-Steer">🚜</span>
+          <span class="bl-stage-dot" title="Wheel Loader">🟡</span>
+          <span class="bl-stage-dot" title="Quarry Loader">🚧</span>
+          <span class="bl-stage-dot" title="Excavator">🦾</span>
+          <span class="bl-stage-dot" title="Mega-Excavator">🏆</span>
+        </div>
+        <div class="bl-meter-track">
+          <div id="grow-fill" class="bl-meter-fill"></div>
+        </div>
+      </div>
+      <div class="bl-dump-badge" aria-label="Loads dumped">🪨 <span id="dump-count">0</span></div>
+    </header>
+
+    <div class="bl-yard-wrap">
+      <canvas id="yard-canvas" class="bl-canvas" aria-label="Construction yard"></canvas>
+      <div id="stage-toast" class="bl-stage-toast" role="status" aria-live="polite" hidden>🚜 Skid-Steer!</div>
+    </div>
+
+    <nav class="bl-dock" aria-label="Machine controls">
+      <button type="button" id="btn-left" class="bl-btn is-drive" aria-label="Drive left">
+        <span class="ico">◀</span><span class="lbl">Left</span>
+      </button>
+      <button type="button" id="btn-right" class="bl-btn is-drive" aria-label="Drive right">
+        <span class="ico">▶</span><span class="lbl">Right</span>
+      </button>
+      <button type="button" id="btn-scoop" class="bl-btn is-scoop" aria-label="Scoop rock and sand">
+        <span class="ico">🥄</span><span class="lbl">Scoop</span>
+      </button>
+      <button type="button" id="btn-dump" class="bl-btn is-dump" aria-label="Dump load">
+        <span class="ico">⬇</span><span class="lbl">Dump</span>
+      </button>
+      <button type="button" id="btn-horn" class="bl-btn is-horn" aria-label="Honk horn">
+        <span class="ico">📣</span><span class="lbl">Horn</span>
+      </button>
+    </nav>
+  </main>
+
+  <section id="win-overlay" class="bl-win-overlay" role="dialog" aria-modal="true" aria-label="You Won" hidden>
+    <div class="bl-win-card">
+      <div class="bl-trophy" aria-hidden="true">🏆</div>
+      <h1 class="bl-win-title">YOU WON!</h1>
+      <div class="bl-win-actions">
+        <button type="button" id="btn-play-again" class="bl-win-btn is-again">🔄 Again</button>
+        <button type="button" id="btn-keep-digging" class="bl-win-btn is-keep">⛏️ Dig!</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="stages.js"></script>
+  <script src="sound.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

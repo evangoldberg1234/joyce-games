@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Math Tetris">
+  <meta name="theme-color" content="#1d1440">
+  <title>Math Tetris · Joyce's Web</title>
+  <link rel="icon" href="../apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../css/site.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="../css/fit.css">
+  <script src="../js/fit.js"></script>
+</head>
+<body class="game mt-body" data-page="Math Tetris">
+  <header class="mt-top">
+    <div class="mt-top-left">
+      <a class="mt-back" href="../index.html" aria-label="Back to Joyce's Web">← Home</a>
+    </div>
+    <div class="mt-title-pill">🧱 Math Tetris</div>
+    <div class="mt-top-right">
+      <button type="button" id="btn-sound" class="mt-icon-btn" aria-label="Toggle sound" aria-pressed="false" title="Sound">🔊</button>
+      <button type="button" id="btn-pause" class="mt-icon-btn" aria-label="Pause game" title="Pause">⏸</button>
+    </div>
+  </header>
+
+  <main class="mt-main">
+    <!-- Compact stats strip for narrow/portrait phones -->
+    <div class="mt-mini-stats" aria-label="Game stats">
+      <div class="mt-stat-chip"><span>Score</span><strong id="m-score">0</strong></div>
+      <div class="mt-stat-chip"><span>Round</span><strong id="m-round">1</strong></div>
+      <div class="mt-stat-chip"><span>Lines</span><strong id="m-lines">0</strong></div>
+      <div class="mt-stat-chip"><span>Goal</span><strong id="m-goal">0/4</strong></div>
+    </div>
+
+    <div class="mt-arena">
+      <!-- Left Column: Hold + Desktop HUD -->
+      <aside class="mt-side">
+        <div class="mt-box">
+          <div class="mt-box-label">Hold</div>
+          <canvas id="hold-canvas" class="mt-mini-canvas" width="120" height="84" aria-label="Held piece"></canvas>
+        </div>
+        <div class="mt-box mt-hud-box">
+          <div class="mt-hud-row"><span>Score</span><strong id="d-score">0</strong></div>
+          <div class="mt-hud-row"><span>Best</span><strong id="d-best">0</strong></div>
+          <div class="mt-hud-row"><span>Round</span><strong id="d-round">1</strong></div>
+          <div class="mt-hud-row"><span>Level</span><strong id="d-level">1</strong></div>
+          <div class="mt-hud-row"><span>Lines</span><strong id="d-lines">0</strong></div>
+          <div class="mt-hud-row"><span>Streak</span><strong id="d-streak">0</strong></div>
+          <div class="mt-round-progress">
+            <div class="mt-box-label">Next Math Break</div>
+            <div class="mt-progress-track"><div id="round-fill" class="mt-progress-fill"></div></div>
+            <div id="round-note" class="mt-progress-note">0 / 4 lines</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center: Main 10x20 Playfield Canvas -->
+      <div id="board-wrap" class="mt-board-wrap">
+        <canvas id="board-canvas" class="mt-board-canvas" width="300" height="600" aria-label="Math Tetris board"></canvas>
+      </div>
+
+      <!-- Right Column: Next Preview + Keyboard Reference -->
+      <aside class="mt-side">
+        <div class="mt-box">
+          <div class="mt-box-label">Next</div>
+          <canvas id="next-canvas" class="mt-mini-canvas" width="120" height="240" aria-label="Next pieces"></canvas>
+        </div>
+        <div class="mt-box mt-keys-hint">
+          <div><kbd>←</kbd> <kbd>→</kbd> Move</div>
+          <div><kbd>↑</kbd> / <kbd>X</kbd> Rotate</div>
+          <div><kbd>Z</kbd> Rotate Left</div>
+          <div><kbd>↓</kbd> Soft Drop</div>
+          <div><kbd>Space</kbd> Hard Drop</div>
+          <div><kbd>C</kbd> Hold Piece</div>
+          <div><kbd>P</kbd> Pause</div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Tactile Touch Controls (cleanly visible on iPad 1024x768 & Fold 8 360x780) -->
+    <div id="touch-controls" class="mt-controls" role="group" aria-label="Tetris controls">
+      <button type="button" id="btn-left" class="mt-ctrl-btn" aria-label="Move left"><span class="ico">◀</span><span class="lbl">Left</span></button>
+      <button type="button" id="btn-rotate" class="mt-ctrl-btn is-rotate" aria-label="Rotate piece"><span class="ico">↻</span><span class="lbl">Turn</span></button>
+      <button type="button" id="btn-right" class="mt-ctrl-btn" aria-label="Move right"><span class="ico">▶</span><span class="lbl">Right</span></button>
+      <button type="button" id="btn-hold" class="mt-ctrl-btn is-hold" aria-label="Hold piece"><span class="ico">⇄</span><span class="lbl">Hold</span></button>
+      <button type="button" id="btn-down" class="mt-ctrl-btn" aria-label="Soft drop"><span class="ico">▼</span><span class="lbl">Soft</span></button>
+      <button type="button" id="btn-drop" class="mt-ctrl-btn is-drop" aria-label="Hard drop"><span class="ico">⏬</span><span class="lbl">Drop</span></button>
+    </div>
+  </main>
+
+  <!-- Start Overlay -->
+  <section id="start-overlay" class="mt-overlay" role="dialog" aria-modal="true" aria-label="Math Tetris">
+    <div class="mt-modal">
+      <span class="mt-kicker">Joyce's Arcade</span>
+      <h1>🧱 Math Tetris</h1>
+      <p>Clear 4 lines to finish each round and unlock a Math Round Break. Questions level up from mental math to pre-algebra!</p>
+      <button type="button" id="btn-start" class="mt-primary-btn">▶ Play</button>
+    </div>
+  </section>
+
+  <!-- Math Round Break Modal -->
+  <section id="math-overlay" class="mt-overlay" role="dialog" aria-modal="true" aria-label="Math Round Break" hidden>
+    <div class="mt-modal">
+      <span class="mt-kicker" id="math-kicker">Round 1 Clear!</span>
+      <h2>Math Round Break</h2>
+      <div class="mt-badge-row">
+        <span class="mt-badge" id="math-tier">Tier 1: Mental + / −</span>
+        <span class="mt-badge is-streak" id="math-streak">🔥 Streak: 0</span>
+      </div>
+      <div id="math-prompt" class="mt-question-box">24 + 19 = ?</div>
+      <div id="math-choices" class="mt-choices" role="group" aria-label="Answer choices"></div>
+      <div id="math-feedback" class="mt-feedback" role="status" aria-live="polite" hidden></div>
+    </div>
+  </section>
+
+  <!-- Pause Overlay -->
+  <section id="pause-overlay" class="mt-overlay" role="dialog" aria-modal="true" aria-label="Paused" hidden>
+    <div class="mt-modal">
+      <h2>Paused</h2>
+      <div class="mt-modal-actions">
+        <button type="button" id="btn-resume" class="mt-primary-btn">▶ Keep Playing</button>
+        <button type="button" id="btn-restart-pause" class="mt-secondary-btn">↺ Start Over</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Over Overlay -->
+  <section id="gameover-overlay" class="mt-overlay" role="dialog" aria-modal="true" aria-label="Game Over" hidden>
+    <div class="mt-modal">
+      <span class="mt-kicker">Great Run!</span>
+      <h2>Stack Full!</h2>
+      <p id="go-stats">Score: 0 • Lines: 0 • Math Solved: 0</p>
+      <button type="button" id="btn-play-again" class="mt-primary-btn">↺ Play Again</button>
+    </div>
+  </section>
+
+  <script src="../js/math-challenge.js"></script>
+  <script src="sound.js"></script>
+  <script src="engine.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

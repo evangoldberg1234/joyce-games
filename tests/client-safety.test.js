@@ -14,6 +14,8 @@ var FILES = [
   "books/books.js",
   "homework/client.js",
   "homework/homework.js",
+  "worksheets/client.js",
+  "worksheets/worksheets.js",
   "chat/chat.js"
 ];
 

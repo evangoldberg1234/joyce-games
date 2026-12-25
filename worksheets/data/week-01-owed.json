@@ -1,0 +1,854 @@
+{
+  "id": "week-01",
+  "title": "Week 1 Mixed Practice",
+  "subtitle": "Monday\u2013Friday \u00b7 100 problems (20 per day)",
+  "priority": false,
+  "assigned": "2026-12-09",
+  "sections": [
+    {
+      "id": "day-1",
+      "page": 1,
+      "day": "Monday",
+      "title": "Monday \u2013 Mixed Practice",
+      "subtitle": "20 mixed problems",
+      "questions": [
+        {
+          "number": 1,
+          "question": "346 + 278",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 2,
+          "question": "7 \u00d7 8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 3,
+          "question": "42 \u00f7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 4,
+          "question": "2/6 ___ 5/6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-COMPARE"
+        },
+        {
+          "number": 5,
+          "question": "23 \u00d7 3",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 6,
+          "question": "503 \u2212 267",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 7,
+          "question": "17 \u00f7 5",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 8,
+          "question": "1/4 of 12",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-OF-SET"
+        },
+        {
+          "number": 9,
+          "question": "Lena has 36 crayons. She gives away 18. How many crayons are left?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        },
+        {
+          "number": 10,
+          "question": "There are 6 bags with 8 apples in each bag. How many apples are there?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        },
+        {
+          "number": 11,
+          "question": "458 + 167",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 12,
+          "question": "9 \u00d7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 13,
+          "question": "35 \u00f7 5",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 14,
+          "question": "14 \u00d7 4",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 15,
+          "question": "720 \u2212 385",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 16,
+          "question": "1/5 + 2/5",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-ADD-LIKE"
+        },
+        {
+          "number": 17,
+          "question": "26 \u00f7 4",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 18,
+          "question": "28 \u00d7 2",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 19,
+          "question": "A box has 24 crayons. Mia uses 9, then gets 5 more. How many crayons now?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        },
+        {
+          "number": 20,
+          "question": "Noah read 27 pages Monday and 36 pages Tuesday. How many pages in all?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        }
+      ]
+    },
+    {
+      "id": "day-2",
+      "page": 2,
+      "day": "Tuesday",
+      "title": "Tuesday \u2013 Mixed Practice",
+      "subtitle": "20 mixed problems",
+      "questions": [
+        {
+          "number": 1,
+          "question": "8 \u00d7 7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 2,
+          "question": "572 + 269",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 3,
+          "question": "29 \u00f7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 4,
+          "question": "1/3 of 15",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-OF-SET"
+        },
+        {
+          "number": 5,
+          "question": "604 \u2212 358",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 6,
+          "question": "37 \u00d7 4",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 7,
+          "question": "3/8 ___ 3/5",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-COMPARE"
+        },
+        {
+          "number": 8,
+          "question": "56 \u00f7 7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 9,
+          "question": "45 children split into teams of 5. How many teams are there?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        },
+        {
+          "number": 10,
+          "question": "A farmer picked 125 apples, then 248 more. How many apples did he pick?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        },
+        {
+          "number": 11,
+          "question": "385 + 446",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 12,
+          "question": "6 \u00d7 9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 13,
+          "question": "812 \u2212 475",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 14,
+          "question": "26 \u00d7 3",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 15,
+          "question": "38 \u00f7 7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 16,
+          "question": "2/8 + 3/8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-ADD-LIKE"
+        },
+        {
+          "number": 17,
+          "question": "Sam added like this: 52 + 39 = 81",
+          "prompt": "Find the mistake and explain it.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "FIND-MISTAKE"
+        },
+        {
+          "number": 18,
+          "question": "63 \u00f7 9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 19,
+          "question": "Emma baked 7 trays of 8 muffins. She sold 20 muffins. How many muffins are left?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        },
+        {
+          "number": 20,
+          "question": "Sam has 4 packs of 6 cards. He gives away 5 cards. How many cards are left?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        }
+      ]
+    },
+    {
+      "id": "day-3",
+      "page": 3,
+      "day": "Wednesday",
+      "title": "Wednesday \u2013 Mixed Practice",
+      "subtitle": "20 mixed problems",
+      "questions": [
+        {
+          "number": 1,
+          "question": "13 \u00d7 12",
+          "prompt": "",
+          "stretch": true,
+          "needsWork": false,
+          "skill": "MULT-2x2"
+        },
+        {
+          "number": 2,
+          "question": "47 \u00f7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 3,
+          "question": "694 + 238",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 4,
+          "question": "2/3 of 12",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-OF-SET"
+        },
+        {
+          "number": 5,
+          "question": "7 \u00d7 9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 6,
+          "question": "900 \u2212 457",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 7,
+          "question": "4/6 ___ 4/9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-COMPARE"
+        },
+        {
+          "number": 8,
+          "question": "48 \u00d7 3",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 9,
+          "question": "Each table seats 6 people. There are 9 tables. How many people can sit?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        },
+        {
+          "number": 10,
+          "question": "84 cookies are packed 9 to a box. How many full boxes, and how many left over?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 11,
+          "question": "72 \u00f7 8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 12,
+          "question": "366 + 478",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 13,
+          "question": "3/10 + 4/10",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-ADD-LIKE"
+        },
+        {
+          "number": 14,
+          "question": "731 \u2212 286",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 15,
+          "question": "54 \u00f7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 16,
+          "question": "25 \u00d7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 17,
+          "question": "59 \u00f7 8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 18,
+          "question": "8 \u00d7 8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 19,
+          "question": "3 shelves hold 15 books each. Then 8 more books are added. How many books now?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        },
+        {
+          "number": 20,
+          "question": "Joyce has 30 beads. She uses 1/3 of them. How many beads does she use?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "FRAC-OF-SET"
+        }
+      ]
+    },
+    {
+      "id": "day-4",
+      "page": 4,
+      "day": "Thursday",
+      "title": "Thursday \u2013 Mixed Practice",
+      "subtitle": "20 mixed problems",
+      "questions": [
+        {
+          "number": 1,
+          "question": "9 \u00d7 8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 2,
+          "question": "807 \u2212 349",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 3,
+          "question": "5/6 ___ 5/8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-COMPARE"
+        },
+        {
+          "number": 4,
+          "question": "21 \u00d7 13",
+          "prompt": "",
+          "stretch": true,
+          "needsWork": false,
+          "skill": "MULT-2x2"
+        },
+        {
+          "number": 5,
+          "question": "65 \u00f7 8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 6,
+          "question": "587 + 356",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 7,
+          "question": "64 \u00d7 3",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 8,
+          "question": "81 \u00f7 9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 9,
+          "question": "A bus has 46 people. 19 get off and 12 get on. How many are on the bus now?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        },
+        {
+          "number": 10,
+          "question": "There are 20 kids. 1/4 of them wear hats. How many kids wear hats?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "FRAC-OF-SET"
+        },
+        {
+          "number": 11,
+          "question": "1000 \u2212 638",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 12,
+          "question": "2/7 + 4/7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-ADD-LIKE"
+        },
+        {
+          "number": 13,
+          "question": "479 + 385",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 14,
+          "question": "3/4 of 16",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-OF-SET"
+        },
+        {
+          "number": 15,
+          "question": "7 \u00d7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 16,
+          "question": "43 \u00f7 5",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 17,
+          "question": "57 \u00d7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 18,
+          "question": "Mia divided like this: 29 \u00f7 5 =  4  R  5",
+          "prompt": "Find the mistake and explain it.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "FIND-MISTAKE"
+        },
+        {
+          "number": 19,
+          "question": "A pack has 9 stickers. How many stickers are in 6 packs?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        },
+        {
+          "number": 20,
+          "question": "Ben buys 3 packs of 24 pencils. He gives away 15. How many pencils are left?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        }
+      ]
+    },
+    {
+      "id": "day-5",
+      "page": 5,
+      "day": "Friday",
+      "title": "Friday \u2013 Mixed Practice",
+      "subtitle": "20 mixed problems",
+      "questions": [
+        {
+          "number": 1,
+          "question": "36 \u00d7 24",
+          "prompt": "",
+          "stretch": true,
+          "needsWork": false,
+          "skill": "MULT-2x2"
+        },
+        {
+          "number": 2,
+          "question": "1203 \u2212 768",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 3,
+          "question": "71 \u00f7 9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 4,
+          "question": "3/4 ___ 5/8",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-COMPARE"
+        },
+        {
+          "number": 5,
+          "question": "789 + 456",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 6,
+          "question": "9 \u00d7 7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-FACT"
+        },
+        {
+          "number": 7,
+          "question": "63 \u00f7 7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 8,
+          "question": "78 \u00d7 4",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "MULT-2x1"
+        },
+        {
+          "number": 9,
+          "question": "A baker makes 6 trays of 24 cookies. She sells 50. How many cookies are left?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        },
+        {
+          "number": 10,
+          "question": "A ribbon is 2/5 red and 1/5 blue. What fraction of it is red or blue?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "FRAC-ADD-LIKE"
+        },
+        {
+          "number": 11,
+          "question": "1000 \u2212 472",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "SUB-REGROUP"
+        },
+        {
+          "number": 12,
+          "question": "5/9 + 3/9",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-ADD-LIKE"
+        },
+        {
+          "number": 13,
+          "question": "2468 + 1357",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 14,
+          "question": "2/5 of 20",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "FRAC-OF-SET"
+        },
+        {
+          "number": 15,
+          "question": "45 \u00d7 12",
+          "prompt": "",
+          "stretch": true,
+          "needsWork": false,
+          "skill": "MULT-2x2"
+        },
+        {
+          "number": 16,
+          "question": "85 \u00f7 6",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-REM"
+        },
+        {
+          "number": 17,
+          "question": "673 + 589",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "ADD-REGROUP"
+        },
+        {
+          "number": 18,
+          "question": "84 \u00f7 7",
+          "prompt": "",
+          "stretch": false,
+          "needsWork": false,
+          "skill": "DIV-FACT"
+        },
+        {
+          "number": 19,
+          "question": "Max has 5 bags of 18 marbles. He shares them equally among 3 kids. How many each?",
+          "prompt": "Explain how you know.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-2STEP"
+        },
+        {
+          "number": 20,
+          "question": "Tickets cost 7 dollars each. How much do 8 tickets cost?",
+          "prompt": "Show your work.",
+          "stretch": false,
+          "needsWork": true,
+          "skill": "WORD-1STEP"
+        }
+      ]
+    }
+  ]
+}

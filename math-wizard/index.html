@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Math Wizard Bros">
+  <meta name="theme-color" content="#3a1d78">
+  <title>Math Wizard Bros · Joyce's Web</title>
+  <link rel="icon" href="../apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../css/site.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="../css/fit.css">
+  <script src="../js/fit.js"></script>
+</head>
+<body class="game mw-body" data-page="Math Wizard Bros">
+  <header class="top mw-top">
+    <div class="mw-top-left">
+      <a class="mw-back" href="../index.html" aria-label="Back to Joyce's Web">← Home</a>
+      <button type="button" id="btn-map" class="mw-icon-btn" aria-label="Pause and level map" title="Map">🗺️</button>
+    </div>
+
+    <div class="mw-hud-strip" aria-label="Game stats">
+      <span class="mw-pill"><span id="hud-power" aria-hidden="true">🧙</span> <strong id="hud-level">1-1</strong></span>
+      <span class="mw-pill" aria-label="Math runes">✨ <strong id="hud-runes">0</strong></span>
+      <span class="mw-pill" aria-label="Sprites found">🦉 <strong id="hud-sprites">0/3</strong></span>
+      <span class="mw-pill mw-tier-pill" aria-label="Brain Break tier">🧠 <strong id="hud-tier">Lv1</strong></span>
+      <span class="mw-pill mw-hide-sm" aria-label="Score">★ <strong id="hud-score">0</strong></span>
+      <span class="mw-pill mw-lives" aria-label="Hearts"><strong id="hud-lives">♥♥♥</strong></span>
+    </div>
+
+    <div class="mw-top-right">
+      <button type="button" id="btn-sound" class="mw-icon-btn" aria-label="Toggle sound" aria-pressed="false" title="Sound">🔊</button>
+    </div>
+  </header>
+
+  <div class="mw-playfield">
+    <main class="mw-stage-wrap">
+      <canvas id="game-canvas" class="mw-canvas" aria-label="Math Wizard Bros game canvas"></canvas>
+
+      <!-- End-of-level celebration banner -->
+      <div id="end-banner" class="mw-end-banner" role="status" aria-live="polite" hidden>
+        <div id="end-emoji" class="mw-end-emoji" aria-hidden="true">🧙</div>
+        <div id="end-title" class="mw-end-title">1-1 CLEARED!</div>
+        <div id="end-sub" class="mw-end-sub">On to the next magical world!</div>
+      </div>
+
+      <!-- World & 32-Level Map Overlay -->
+      <section id="map-overlay" class="mw-overlay" role="dialog" aria-modal="true" aria-label="Math Wizard Bros world map">
+        <div class="mw-card">
+          <h1 class="mw-title">🧙 Math Wizard Bros</h1>
+          <p class="mw-subtitle">8 Worlds • 32 Levels • Collect <strong>+ − × ÷</strong> runes &amp; rescue every Star Owl!</p>
+          <div id="map-congrats" class="mw-congrats" hidden>🎉 You rescued the Grand Number Queen! All 8 realms celebrate! 🎉</div>
+          <div id="map-stats" class="mw-stats-bar">🦉 0/32 Owls • ✨ 0 Runes</div>
+          <div>
+            <button type="button" id="btn-continue" class="mw-primary-btn">▶ Play 1-1 · Spellbook Meadow</button>
+          </div>
+
+          <div id="world-tabs" class="mw-world-tabs" role="tablist" aria-label="Select world"></div>
+          <h2 id="world-heading" class="mw-world-heading">🌻 World 1: Spellbook Meadow</h2>
+          <div id="level-grid" class="mw-level-grid" aria-label="Select level"></div>
+
+          <div class="mw-toggles">
+            <button type="button" id="toggle-kid-mode" class="mw-chip-btn" aria-pressed="false">💖 Kid Mode: OFF</button>
+            <button type="button" id="toggle-unlock-all" class="mw-chip-btn" aria-pressed="false">🔒 Story Order</button>
+          </div>
+          <p class="mw-hint-line">Every time you fall or lose a heart to a hazard, solve an escalating Math Brain Break to respawn! Keyboard: Arrows/WASD • Space Jump • X/J Cast Spark • Down on glowing pipes</p>
+        </div>
+      </section>
+
+      <!-- Escalating Death Math Brain Break Overlay -->
+      <section id="brain-overlay" class="mw-overlay" role="dialog" aria-modal="true" aria-label="Math Brain Break" hidden>
+        <div class="mw-card mw-brain-card">
+          <span id="brain-kicker" class="mw-brain-kicker">Brain Break #1</span>
+          <h2 class="mw-brain-title">⚡ Math Brain Break!</h2>
+          <div class="mw-brain-badges">
+            <span id="brain-tier" class="mw-badge">Tier 1: Mental + / −</span>
+            <span id="brain-streak" class="mw-badge is-streak">🔥 Streak: 0</span>
+          </div>
+          <p id="brain-sub" class="mw-brain-sub">Solve this to respawn! Each break levels up harder!</p>
+          <div id="brain-prompt" class="mw-brain-prompt">24 + 19 = ?</div>
+          <div id="brain-choices" class="mw-brain-choices" role="group" aria-label="Answer choices"></div>
+          <div id="brain-feedback" class="mw-brain-feedback" role="status" aria-live="polite" hidden></div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-overlay" class="mw-overlay" role="dialog" aria-modal="true" aria-label="Paused" hidden>
+        <div class="mw-card mw-pause-card">
+          <h2 class="mw-title">Paused</h2>
+          <div class="mw-pause-actions">
+            <button type="button" id="btn-resume" class="mw-primary-btn">▶ Keep Playing</button>
+            <button type="button" id="btn-restart" class="mw-secondary-btn">↺ Restart Level</button>
+            <button type="button" id="btn-to-map" class="mw-secondary-btn">🗺️ World Map</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Multi-touch controls: dedicated portrait deck below canvas, translucent corner pads on landscape/iPad -->
+    <div id="touch-controls" class="mw-controls mw-deck" hidden>
+      <button type="button" id="btn-pipe" class="mw-pipe-btn" data-act="down" hidden aria-label="Enter bonus pipe">▼ PIPE</button>
+      <div class="mw-controls-row">
+        <div id="dpad-zone" class="mw-zone mw-move-pad" role="group" aria-label="Move left or right. Slide down to enter a pipe.">
+          <span class="mw-move-half" aria-hidden="true">◀</span>
+          <span class="mw-move-split" aria-hidden="true"></span>
+          <span class="mw-move-half" aria-hidden="true">▶</span>
+        </div>
+        <div id="action-zone" class="mw-zone mw-action-cluster" role="group" aria-label="Jump and magic spark controls">
+          <button type="button" id="btn-spark" class="mw-btn mw-btn-spark" data-act="spark" aria-label="Cast magic math spark">✨</button>
+          <div id="jump-hit" class="mw-jump-hit">
+            <button type="button" id="btn-jump" class="mw-btn mw-btn-jump" data-act="jump" aria-label="Jump">JUMP</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/math-challenge.js"></script>
+  <script src="sound.js"></script>
+  <script src="levels.js"></script>
+  <script src="engine.js"></script>
+  <script src="renderer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
