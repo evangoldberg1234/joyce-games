@@ -39,6 +39,10 @@
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  function defaultLives(kidMode) {
+    return kidMode ? 5 : 3;
+  }
+
   /* ---------- Save Store ---------- */
   function defaultSave() {
     return {
@@ -48,6 +52,7 @@
       completed: {},
       totalTreats: 0,
       totalScore: 0,
+      bestScore: 0,
       catsRescued: 0,
       lastLevel: 0,
       deathCount: 0
@@ -67,7 +72,9 @@
       save.completed = raw.completed && typeof raw.completed === "object" ? raw.completed : {};
       save.totalTreats = Math.max(0, Math.round(Number(raw.totalTreats) || 0));
       save.totalScore = Math.max(0, Math.round(Number(raw.totalScore) || 0));
+      save.bestScore = Math.max(0, Math.round(Number(raw.bestScore) || 0));
       save.lastLevel = clamp(Math.round(Number(raw.lastLevel) || 0), 0, Levels.LEVEL_COUNT - 1);
+      save.deathCount = Math.max(0, Math.round(Number(raw.deathCount) || 0));
       save.catsRescued = countRescued(save);
       return save;
     } catch (err) {
@@ -96,11 +103,22 @@
     return save;
   }
 
+  function recordBestScore(save, score, storage) {
+    var s = Math.max(0, Math.round(Number(score) || 0));
+    if (s > (save.bestScore || 0)) {
+      save.bestScore = s;
+      writeSave(save, storage);
+    }
+    return save.bestScore || 0;
+  }
+
   function recordLevelClear(save, result, storage) {
     var code = result.code;
+    var levelScore = result.levelScore != null ? Math.round(result.levelScore) : Math.round(result.score || 0);
+    var runScore = Math.round(result.score || 0);
     var prev = save.completed[code] || { bestScore: 0, treats: 0, kittens: 0, rescued: false, clears: 0 };
     var next = {
-      bestScore: Math.max(prev.bestScore || 0, Math.round(result.score || 0)),
+      bestScore: Math.max(prev.bestScore || 0, levelScore),
       treats: Math.max(prev.treats || 0, Math.round(result.treats || 0)),
       kittens: Math.max(prev.kittens || 0, Math.round(result.kittens || 0)),
       rescued: true,
@@ -108,7 +126,8 @@
     };
     save.completed[code] = next;
     save.totalTreats = (save.totalTreats || 0) + Math.max(0, Math.round(result.treats || 0));
-    save.totalScore = (save.totalScore || 0) + Math.max(0, Math.round(result.score || 0));
+    save.totalScore = (save.totalScore || 0) + Math.max(0, levelScore);
+    save.bestScore = Math.max(save.bestScore || 0, runScore, levelScore);
     if (result.index + 1 < Levels.LEVEL_COUNT) {
       save.unlocked = Math.max(save.unlocked || 0, result.index + 1);
       save.lastLevel = result.index + 1;
@@ -182,8 +201,11 @@
     opts = opts || {};
     var level = Levels.getLevel(levelIndex);
     var kidMode = !!opts.kidMode;
-    var startLives = opts.lives != null ? opts.lives : (kidMode ? 5 : 3);
+    var baseLives = defaultLives(kidMode);
+    var startLives = opts.lives != null ? Math.max(0, Math.round(Number(opts.lives))) : baseLives;
+    var maxLives = opts.maxLives != null ? Math.max(baseLives, Math.round(Number(opts.maxLives))) : baseLives;
     var startPower = opts.power || (kidMode ? "big" : "small");
+    var startScore = Math.max(0, Math.round(Number(opts.score) || 0));
     var ents = cloneEntities(level);
     var ph = startPower === "small" ? P.smallH : P.bigH;
     var pw = startPower === "small" ? P.smallW : P.bigW;
@@ -225,16 +247,18 @@
       width: level.width,
       height: level.height,
       time: 0,
-      phase: "playing", // playing | win_slide | win_walk | bridge_drop | won | dying | lost
+      phase: "playing", // playing | win_slide | win_walk | bridge_drop | won | dying | lost | gameover
       phaseTimer: 0,
       kidMode: kidMode,
-      score: opts.score || 0,
+      score: startScore,
+      levelStartScore: startScore,
       treats: 0,
       kittensFound: 0,
       deathCount: opts.deathCount || 0,
       awaitingBrainBreak: false,
+      gameOver: false,
       lives: startLives,
-      maxLives: startLives,
+      maxLives: maxLives,
       checkpointX: level.spawnX,
       checkpointY: level.spawnY,
       player: {
@@ -285,10 +309,52 @@
         onSound: opts.onSound || function () {},
         onWin: opts.onWin || function () {},
         onLose: opts.onLose || function () {},
-        onDeath: opts.onDeath || function () {}
+        onDeath: opts.onDeath || function () {},
+        onGameOver: opts.onGameOver || function () {}
       },
       endNotified: false
     };
+  }
+
+  function createNextLevelState(prevState, opts) {
+    opts = opts || {};
+    var nextIndex = opts.index != null ? opts.index : prevState.levelIndex + 1;
+    var carriedLives = prevState.lives > 0 ? prevState.lives : defaultLives(prevState.kidMode);
+    return createGameState(nextIndex, Object.assign({}, opts, {
+      kidMode: opts.kidMode != null ? opts.kidMode : prevState.kidMode,
+      lives: carriedLives,
+      maxLives: prevState.maxLives || defaultLives(prevState.kidMode),
+      score: prevState.score || 0,
+      power: opts.power || (prevState.player ? prevState.player.power : undefined),
+      deathCount: opts.deathCount != null ? opts.deathCount : (prevState.deathCount || 0),
+      onSound: opts.onSound || (prevState.callbacks && prevState.callbacks.onSound),
+      onWin: opts.onWin || (prevState.callbacks && prevState.callbacks.onWin),
+      onLose: opts.onLose || (prevState.callbacks && prevState.callbacks.onLose),
+      onDeath: opts.onDeath || (prevState.callbacks && prevState.callbacks.onDeath),
+      onGameOver: opts.onGameOver || (prevState.callbacks && prevState.callbacks.onGameOver)
+    }));
+  }
+
+  function restartAfterGameOver(prevState, opts) {
+    opts = opts || {};
+    var kidMode = opts.kidMode != null ? !!opts.kidMode : !!(prevState && prevState.kidMode);
+    var fullLives = defaultLives(kidMode);
+    var deathCount = opts.deathCount != null
+      ? opts.deathCount
+      : (prevState && prevState.deathCount ? prevState.deathCount : 0);
+    return createGameState(0, Object.assign({}, opts, {
+      kidMode: kidMode,
+      lives: fullLives,
+      maxLives: fullLives,
+      score: 0,
+      power: kidMode ? "big" : "small",
+      deathCount: deathCount,
+      onSound: opts.onSound || (prevState && prevState.callbacks && prevState.callbacks.onSound),
+      onWin: opts.onWin || (prevState && prevState.callbacks && prevState.callbacks.onWin),
+      onLose: opts.onLose || (prevState && prevState.callbacks && prevState.callbacks.onLose),
+      onDeath: opts.onDeath || (prevState && prevState.callbacks && prevState.callbacks.onDeath),
+      onGameOver: opts.onGameOver || (prevState && prevState.callbacks && prevState.callbacks.onGameOver)
+    }));
   }
 
   function activeGrid(state) {
@@ -491,11 +557,11 @@
   }
 
   function respawnAfterBrainBreak(state) {
+    if (state.gameOver || state.lives <= 0) return state;
     var p = state.player;
     state.inBonus = false;
     state.awaitingBrainBreak = false;
     state.phase = "playing";
-    if (state.lives <= 0) state.lives = state.kidMode ? 5 : 3;
     p.x = state.checkpointX;
     p.y = state.checkpointY - P.smallH;
     p.vx = 0;
@@ -508,6 +574,7 @@
     state.score += 250;
     addPopup(state, p.x + p.w / 2, p.y - 18, "BRAIN POWER! +250", "#70f5a8");
     addConfetti(state, p.x + p.w / 2, p.y - 10, 18);
+    return state;
   }
 
   function loseLife(state) {
@@ -516,14 +583,25 @@
     state.deathCount = (state.deathCount || 0) + 1;
     state.awaitingBrainBreak = true;
     state.shake = 0.25;
-    sound(state, state.lives <= 0 ? "levelFail" : "hurt");
+    var isGameOver = state.lives <= 0;
+    state.gameOver = isGameOver;
+    if (isGameOver) {
+      state.phase = "gameover";
+    }
+    sound(state, isGameOver ? "levelFail" : "hurt");
+    var info = {
+      deathCount: state.deathCount,
+      livesLeft: state.lives,
+      gameOver: isGameOver,
+      score: state.score,
+      code: state.code,
+      index: state.levelIndex
+    };
     if (state.callbacks && state.callbacks.onDeath) {
-      state.callbacks.onDeath({
-        deathCount: state.deathCount,
-        livesLeft: state.lives,
-        code: state.code,
-        index: state.levelIndex
-      });
+      state.callbacks.onDeath(info);
+    }
+    if (isGameOver && state.callbacks && state.callbacks.onGameOver) {
+      state.callbacks.onGameOver(info);
     }
   }
 
@@ -537,6 +615,9 @@
         index: state.levelIndex,
         code: state.code,
         score: state.score,
+        levelScore: Math.max(0, state.score - (state.levelStartScore || 0)),
+        lives: state.lives,
+        power: state.player.power,
         treats: state.treats,
         kittens: state.kittensFound,
         rescueCat: state.level.rescueCat
@@ -1199,7 +1280,7 @@
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt);
     updateParticlesAndPopups(state, dt);
 
-    if (state.phase === "won" || state.phase === "lost" || state.awaitingBrainBreak) {
+    if (state.phase === "won" || state.phase === "lost" || state.phase === "gameover" || state.awaitingBrainBreak) {
       return state;
     }
 
@@ -1406,12 +1487,16 @@
     ROWS: ROWS,
     PHYSICS: P,
     isSolidChar: isSolidChar,
+    defaultLives: defaultLives,
     defaultSave: defaultSave,
     loadSave: loadSave,
     writeSave: writeSave,
+    recordBestScore: recordBestScore,
     recordLevelClear: recordLevelClear,
     countRescued: countRescued,
     createGameState: createGameState,
+    createNextLevelState: createNextLevelState,
+    restartAfterGameOver: restartAfterGameOver,
     step: step,
     hitBlock: hitBlock,
     hurtPlayer: hurtPlayer,

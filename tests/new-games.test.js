@@ -148,7 +148,107 @@ function mulberry32(seed) {
   Wizard.step(st, {}, 0.016);
   assert.strictEqual(deaths.length, 3);
   assert.strictEqual(deaths[2].deathCount, 3);
-  console.log("Math Wizard Bros checks passed (32 levels, runes, per-death escalation).");
+  assert.strictEqual(deaths[2].livesLeft, 0);
+  assert.strictEqual(deaths[2].gameOver, true);
+  assert.strictEqual(st.gameOver, true);
+  assert.strictEqual(st.phase, "gameover");
+
+  // Mid-level respawn must NOT bypass Game Over!
+  Wizard.respawnAfterBrainBreak(st);
+  assert.strictEqual(st.gameOver, true);
+  assert.strictEqual(st.lives, 0);
+  assert.strictEqual(st.phase, "gameover");
+
+  // Lives & run score carry across level transitions (e.g., 1-1 -> 1-2) without resetting to full
+  var runDeaths = [];
+  var gameOvers = [];
+  var lv1 = Wizard.createGameState(0, {
+    onDeath: function (info) { runDeaths.push(info); },
+    onGameOver: function (info) { gameOvers.push(info); }
+  });
+  assert.strictEqual(lv1.lives, 3);
+  assert.strictEqual(lv1.maxLives, 3);
+  Wizard.loseLife(lv1);
+  assert.strictEqual(lv1.lives, 2);
+  assert.strictEqual(lv1.gameOver, false);
+  Wizard.respawnAfterBrainBreak(lv1);
+  lv1.score = 1200;
+  lv1.treats = 7;
+  lv1.kittensFound = 2;
+  Wizard.setPlayerPower(lv1, "yarn");
+
+  var lv2 = Wizard.createNextLevelState(lv1);
+  assert.strictEqual(lv2.code, "1-2", "advances to 1-2");
+  assert.strictEqual(lv2.lives, 2, "remaining lives carry over across level transition");
+  assert.strictEqual(lv2.maxLives, 3, "full starting maxLives remains 3");
+  assert.strictEqual(lv2.score, 1200, "run score carries across level transition");
+  assert.strictEqual(lv2.treats, 0, "per-level runes reset on new level");
+  assert.strictEqual(lv2.kittensFound, 0, "per-level owls reset on new level");
+  assert.strictEqual(lv2.player.power, "yarn", "power-up carries across level transition");
+  assert.strictEqual(lv2.deathCount, 1, "escalating deathCount carries across level transition");
+
+  // Extra life (1-UP) also carries across level transitions (1-2 -> 1-3)
+  lv2.lives += 1; // 3 lives -> 1-UP -> 4 would also carry; test 2 -> 3 -> 4
+  lv2.lives = 4;
+  var lv3 = Wizard.createNextLevelState(lv2);
+  assert.strictEqual(lv3.code, "1-3");
+  assert.strictEqual(lv3.lives, 4, "extra lives carry across levels");
+
+  // Lose all remaining lives on 1-3 -> triggers Game Over
+  lv3.lives = 1;
+  Wizard.loseLife(lv3);
+  assert.strictEqual(lv3.lives, 0);
+  assert.strictEqual(lv3.gameOver, true);
+  assert.strictEqual(lv3.phase, "gameover");
+  assert.strictEqual(lv3.awaitingBrainBreak, true);
+  assert.strictEqual(gameOvers.length, 1);
+  assert.strictEqual(gameOvers[0].code, "1-3");
+  assert.strictEqual(gameOvers[0].livesLeft, 0);
+
+  // Best score persists in save while fresh run resets to World 1-1, full lives, score 0
+  var mem = {};
+  var mockStorage = {
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+    setItem: function (k, v) { mem[k] = String(v); }
+  };
+  var sv = Wizard.defaultSave();
+  Wizard.recordLevelClear(sv, { index: 0, code: "1-1", score: 1200, levelScore: 1200, treats: 7, kittens: 2 }, mockStorage);
+  Wizard.recordLevelClear(sv, { index: 1, code: "1-2", score: 1900, levelScore: 700, treats: 5, kittens: 1 }, mockStorage);
+  assert.strictEqual(sv.totalScore, 1900, "totalScore must not double-count carried run score");
+  assert.strictEqual(sv.bestScore, 1900, "bestScore tracks high run score");
+  Wizard.recordBestScore(sv, 2350, mockStorage);
+  sv.deathCount = lv3.deathCount;
+  Wizard.writeSave(sv, mockStorage);
+  var reloaded = Wizard.loadSave(mockStorage);
+  assert.strictEqual(reloaded.bestScore, 2350, "bestScore persists across save/load");
+  assert.strictEqual(reloaded.deathCount, 2, "deathCount persists across save/load");
+
+  var fresh = Wizard.restartAfterGameOver(lv3);
+  assert.strictEqual(fresh.code, "1-1", "Game Over restart resets to World 1-1");
+  assert.strictEqual(fresh.levelIndex, 0);
+  assert.strictEqual(fresh.lives, 3, "Game Over restart restores full starting lives (3)");
+  assert.strictEqual(fresh.maxLives, 3);
+  assert.strictEqual(fresh.score, 0, "Game Over restart resets score to 0");
+  assert.strictEqual(fresh.treats, 0, "Game Over restart resets runes to 0");
+  assert.strictEqual(fresh.kittensFound, 0, "Game Over restart resets owls to 0");
+  assert.strictEqual(fresh.player.power, "small", "Game Over restart resets power-up");
+  assert.strictEqual(fresh.gameOver, false, "no stale gameOver flag");
+  assert.strictEqual(fresh.awaitingBrainBreak, false, "no stale awaitingBrainBreak flag");
+  assert.strictEqual(fresh.phase, "playing", "resumes cleanly in playing phase");
+  assert.strictEqual(fresh.deathCount, lv3.deathCount, "escalating Brain Break tier keeps climbing");
+
+  // Kid mode Game Over restart restores 5 hearts and big wizard
+  var kidSt = Wizard.createGameState(2, { kidMode: true, lives: 1, score: 800 });
+  Wizard.loseLife(kidSt);
+  assert.strictEqual(kidSt.gameOver, true);
+  var kidFresh = Wizard.restartAfterGameOver(kidSt);
+  assert.strictEqual(kidFresh.code, "1-1");
+  assert.strictEqual(kidFresh.lives, 5);
+  assert.strictEqual(kidFresh.maxLives, 5);
+  assert.strictEqual(kidFresh.score, 0);
+  assert.strictEqual(kidFresh.player.power, "big");
+
+  console.log("Math Wizard Bros checks passed (32 levels, runes, per-death escalation, carried lives, Game Over reset).");
 })();
 
 /* ---------- 4. Bernie Loader-to-Excavator Stages ---------- */

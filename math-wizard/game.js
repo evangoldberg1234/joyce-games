@@ -15,6 +15,7 @@
   var mapOverlay = document.getElementById("map-overlay");
   var pauseOverlay = document.getElementById("pause-overlay");
   var brainOverlay = document.getElementById("brain-overlay");
+  var brainCard = brainOverlay ? brainOverlay.querySelector(".mw-brain-card") : null;
   var bannerEl = document.getElementById("end-banner");
   var touchControls = document.getElementById("touch-controls");
 
@@ -27,6 +28,7 @@
   var activeQuestion = null;
   var brainBusy = false;
   var brainMissed = false;
+  var brainIsGameOver = false;
 
   var state = Engine.createGameState(save.lastLevel || 0, { kidMode: save.kidMode, deathCount: deathCount });
   var lastTime = 0;
@@ -45,25 +47,59 @@
   }
 
   /* ---------- Escalating Per-Death Math Brain Break ---------- */
+  function setBrainGameOverChrome(isGameOver) {
+    if (brainOverlay) brainOverlay.classList.toggle("is-gameover", !!isGameOver);
+    if (brainCard) brainCard.classList.toggle("is-gameover", !!isGameOver);
+  }
+
   function showBrainQuestion(tier, isRetry) {
     activeQuestion = MathGen.generate(tier, { history: mathHistory });
     brainBusy = false;
 
     var kicker = document.getElementById("brain-kicker");
+    var titleEl = brainOverlay ? brainOverlay.querySelector(".mw-brain-title") : null;
     var tierEl = document.getElementById("brain-tier");
     var streakEl = document.getElementById("brain-streak");
+    var runEl = document.getElementById("brain-run");
     var subEl = document.getElementById("brain-sub");
     var promptEl = document.getElementById("brain-prompt");
     var choicesEl = document.getElementById("brain-choices");
     var fbEl = document.getElementById("brain-feedback");
 
-    if (kicker) kicker.textContent = isRetry ? "Try a Fresh One · Break #" + deathCount : "Brain Break #" + deathCount;
+    setBrainGameOverChrome(brainIsGameOver);
+
+    if (kicker) {
+      if (brainIsGameOver) {
+        kicker.textContent = isRetry
+          ? "GAME OVER · Try a Fresh One · Break #" + deathCount
+          : "GAME OVER · Break #" + deathCount;
+      } else {
+        kicker.textContent = isRetry ? "Try a Fresh One · Break #" + deathCount : "Brain Break #" + deathCount;
+      }
+    }
+    if (titleEl) {
+      titleEl.textContent = brainIsGameOver ? "Game Over! Math Break!" : "⚡ Math Brain Break!";
+    }
     if (tierEl) tierEl.textContent = "Tier " + activeQuestion.tier + ": " + activeQuestion.tierLabel;
     if (streakEl) streakEl.textContent = "🔥 Streak: " + brainStreak;
+    if (runEl) {
+      if (brainIsGameOver) {
+        runEl.hidden = false;
+        runEl.textContent = "Reached " + state.code + " • Score " + state.score + " • Best " + (save.bestScore || 0);
+      } else {
+        runEl.hidden = true;
+      }
+    }
     if (subEl) {
-      subEl.textContent = isRetry
-        ? "Same tier — you've got this!"
-        : "Solve this to respawn with +250 bonus! Next break will be Tier " + (tier + 1) + "!";
+      if (brainIsGameOver) {
+        subEl.textContent = isRetry
+          ? "Same tier — solve this to start a fresh run at World 1-1 with full hearts!"
+          : "All hearts lost! Solve this to reset to World 1-1 with full hearts and score 0!";
+      } else {
+        subEl.textContent = isRetry
+          ? "Same tier — you've got this!"
+          : "Solve this to respawn with +250 bonus! Next break will be Tier " + (tier + 1) + "!";
+      }
     }
     if (promptEl) promptEl.textContent = activeQuestion.prompt;
     if (fbEl && !isRetry) { fbEl.hidden = true; fbEl.className = "mw-brain-feedback"; }
@@ -86,8 +122,13 @@
   function openDeathBrainBreak(info) {
     clearInputs();
     deathCount = Math.max(deathCount + 1, info && info.deathCount ? info.deathCount : deathCount + 1);
+    brainIsGameOver = !!(info && info.gameOver) || state.lives <= 0;
     state.deathCount = deathCount;
     save.deathCount = deathCount;
+    Engine.recordBestScore(save, state.score);
+    if (brainIsGameOver) {
+      save.lastLevel = 0;
+    }
     Engine.writeSave(save);
 
     mode = "brain";
@@ -104,21 +145,30 @@
     var fbEl = document.getElementById("brain-feedback");
     if (picked === activeQuestion.answer) {
       brainBusy = true;
+      var wasGameOver = brainIsGameOver;
       btn.classList.add("is-correct");
       Audio.correct();
       brainStreak = brainMissed ? 0 : brainStreak + 1;
       if (fbEl) {
         fbEl.hidden = false;
         fbEl.className = "mw-brain-feedback is-good";
-        fbEl.textContent = "Yes! +250 Brain Power! Respawning...";
+        fbEl.textContent = wasGameOver
+          ? "Yes! Restarting fresh at World 1-1 with full hearts!"
+          : "Yes! +250 Brain Power! Respawning...";
       }
       updateHud();
       window.setTimeout(function () {
+        brainIsGameOver = false;
+        setBrainGameOverChrome(false);
         if (brainOverlay) brainOverlay.hidden = true;
-        Engine.respawnAfterBrainBreak(state);
-        mode = "playing";
-        if (touchControls) touchControls.hidden = false;
-        updateHud();
+        if (wasGameOver) {
+          restartFreshRun();
+        } else {
+          Engine.respawnAfterBrainBreak(state);
+          mode = "playing";
+          if (touchControls) touchControls.hidden = false;
+          updateHud();
+        }
       }, 780);
     } else {
       brainBusy = true;
@@ -405,18 +455,8 @@
     if (bannerEl) bannerEl.hidden = true;
   }
 
-  function startLevel(levelIndex) {
-    clearInputs();
-    hideEndBanner();
-    if (mapOverlay) mapOverlay.hidden = true;
-    if (pauseOverlay) pauseOverlay.hidden = true;
-    if (brainOverlay) brainOverlay.hidden = true;
-    save.lastLevel = levelIndex;
-    Engine.writeSave(save);
-
-    state = Engine.createGameState(levelIndex, {
-      kidMode: save.kidMode,
-      deathCount: deathCount,
+  function makeLevelCallbacks() {
+    return {
       onSound: handleSound,
       onDeath: function (info) {
         openDeathBrainBreak(info);
@@ -433,11 +473,81 @@
         );
         window.setTimeout(function () {
           hideEndBanner();
-          if (isFinal) openMap(true);
-          else startLevel(result.index + 1);
+          if (isFinal) {
+            state = Engine.restartAfterGameOver(state, makeLevelCallbacks());
+            openMap(true);
+          } else {
+            startLevel(result.index + 1, { carryRun: true });
+          }
         }, 1600);
       }
-    });
+    };
+  }
+
+  function restartFreshRun() {
+    clearInputs();
+    hideEndBanner();
+    brainIsGameOver = false;
+    setBrainGameOverChrome(false);
+    if (mapOverlay) mapOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (brainOverlay) brainOverlay.hidden = true;
+    save.lastLevel = 0;
+    Engine.writeSave(save);
+
+    state = Engine.restartAfterGameOver(state, Object.assign({
+      kidMode: save.kidMode,
+      deathCount: deathCount
+    }, makeLevelCallbacks()));
+
+    mode = "playing";
+    if (touchControls) touchControls.hidden = false;
+    updateHud();
+  }
+
+  function startLevel(levelIndex, opts) {
+    opts = opts || {};
+    clearInputs();
+    hideEndBanner();
+    brainIsGameOver = false;
+    setBrainGameOverChrome(false);
+    if (mapOverlay) mapOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (brainOverlay) brainOverlay.hidden = true;
+
+    var mustReset = !!opts.freshRun || state.gameOver || state.lives <= 0;
+    var targetIndex = opts.freshRun ? (opts.index != null ? opts.index : 0) : levelIndex;
+    save.lastLevel = targetIndex;
+    Engine.writeSave(save);
+
+    var callbacks = makeLevelCallbacks();
+    if (mustReset) {
+      state = Engine.createGameState(targetIndex, Object.assign({
+        kidMode: save.kidMode,
+        deathCount: deathCount,
+        lives: opts.lives != null ? opts.lives : Engine.defaultLives(save.kidMode),
+        maxLives: Engine.defaultLives(save.kidMode),
+        score: opts.score != null ? opts.score : 0,
+        power: opts.power || (save.kidMode ? "big" : "small")
+      }, callbacks));
+    } else if (opts.carryRun !== false) {
+      state = Engine.createNextLevelState(state, Object.assign({
+        index: targetIndex,
+        kidMode: save.kidMode,
+        deathCount: deathCount,
+        lives: opts.lives != null ? opts.lives : state.lives,
+        score: opts.score != null ? opts.score : state.score,
+        power: opts.power || (state.player ? state.player.power : undefined)
+      }, callbacks));
+    } else {
+      state = Engine.createGameState(targetIndex, Object.assign({
+        kidMode: save.kidMode,
+        deathCount: deathCount,
+        lives: opts.lives,
+        score: opts.score,
+        power: opts.power
+      }, callbacks));
+    }
 
     mode = "playing";
     if (touchControls) touchControls.hidden = false;
@@ -471,7 +581,8 @@
     var playBtn = document.getElementById("btn-continue");
 
     if (statsEl) {
-      statsEl.textContent = "🦉 " + Engine.countRescued(save) + "/32 Owls • ✨ " + (save.totalTreats || 0) + " Runes • 🧠 Break Tier " + Math.max(1, deathCount);
+      var bestPart = (save.bestScore || 0) > 0 ? " • 🏆 Best " + save.bestScore : "";
+      statsEl.textContent = "🦉 " + Engine.countRescued(save) + "/32 Owls • ✨ " + (save.totalTreats || 0) + " Runes • 🧠 Break Tier " + Math.max(1, deathCount) + bestPart;
     }
     if (kidBtn) {
       kidBtn.setAttribute("aria-pressed", save.kidMode ? "true" : "false");
@@ -550,10 +661,19 @@
   function openMap(showCongrats) {
     mode = "map";
     clearInputs();
+    brainIsGameOver = false;
+    setBrainGameOverChrome(false);
+    if (state.gameOver || state.lives <= 0) {
+      state = Engine.restartAfterGameOver(state, Object.assign({
+        kidMode: save.kidMode,
+        deathCount: deathCount
+      }, makeLevelCallbacks()));
+    }
     if (pauseOverlay) pauseOverlay.hidden = true;
     if (brainOverlay) brainOverlay.hidden = true;
     if (touchControls) touchControls.hidden = true;
     selectedWorld = Math.floor((save.lastLevel || 0) / 4);
+    updateHud();
     renderMap();
     if (mapOverlay) mapOverlay.hidden = false;
     var congratsEl = document.getElementById("map-congrats");
@@ -622,7 +742,7 @@
     var restartBtn = document.getElementById("btn-restart");
     if (restartBtn) restartBtn.addEventListener("click", function () {
       if (pauseOverlay) pauseOverlay.hidden = true;
-      startLevel(state.levelIndex);
+      startLevel(state.levelIndex, { carryRun: true });
     });
     var toMapBtn = document.getElementById("btn-to-map");
     if (toMapBtn) toMapBtn.addEventListener("click", function () { openMap(false); });
@@ -630,6 +750,13 @@
     if (kidBtn) kidBtn.addEventListener("click", function () {
       save.kidMode = !save.kidMode;
       Engine.writeSave(save);
+      if (state.lives >= state.maxLives && !state.gameOver) {
+        state = Engine.createGameState(state.levelIndex, Object.assign({
+          kidMode: save.kidMode,
+          deathCount: deathCount
+        }, makeLevelCallbacks()));
+        updateHud();
+      }
       renderMap();
     });
     var unlockBtn = document.getElementById("toggle-unlock-all");
@@ -655,13 +782,20 @@
 
     root.__mathWizardTest = {
       getState: function () { return state; },
+      getSave: function () { return save; },
       getMode: function () { return mode; },
+      isGameOver: function () { return brainIsGameOver || !!state.gameOver; },
       getDeathCount: function () { return deathCount; },
       getQuestion: function () { return activeQuestion; },
       startLevel: startLevel,
+      advanceLevel: function (idx) { startLevel(idx != null ? idx : state.levelIndex + 1, { carryRun: true }); },
+      restartGameOver: restartFreshRun,
       openMap: openMap,
       triggerDeath: function (forceTier) {
-        if (forceTier != null) deathCount = Math.max(0, forceTier - 1);
+        if (forceTier != null) {
+          deathCount = Math.max(0, forceTier - 1);
+          state.deathCount = deathCount;
+        }
         Engine.loseLife(state);
       }
     };
