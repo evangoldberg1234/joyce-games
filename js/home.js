@@ -20,7 +20,9 @@
     "ice-cream-scoop/index.html": "game.icecream",
     "spa-salon/index.html": "game.spa",
     "colorku/index.html": "game.marbles",
-    "avatar-universe/index.html": "game.avatar"
+    "avatar-universe/index.html": "game.avatar",
+    "tetris/index.html": "game.tetris",
+    "math-wizard/index.html": "game.mathwizard"
   };
 
   function draw() {
