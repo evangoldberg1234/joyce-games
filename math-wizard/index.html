@@ -26,12 +26,14 @@
     </div>
 
     <div class="mw-hud-strip" aria-label="Game stats">
+      <span id="hud-player" class="mw-pill mw-player-pill is-p1" hidden>P1</span>
       <span class="mw-pill"><span id="hud-power" aria-hidden="true">🧙</span> <strong id="hud-level">1-1</strong></span>
       <span class="mw-pill" aria-label="Math runes">✨ <strong id="hud-runes">0</strong></span>
       <span class="mw-pill" aria-label="Sprites found">🦉 <strong id="hud-sprites">0/3</strong></span>
       <span class="mw-pill mw-tier-pill" aria-label="Brain Break tier">🧠 <strong id="hud-tier">Lv1</strong></span>
       <span class="mw-pill" aria-label="Score">★ <strong id="hud-score">0</strong></span>
       <span class="mw-pill mw-lives" aria-label="Hearts"><strong id="hud-lives">♥♥♥</strong></span>
+      <span id="hud-other" class="mw-pill mw-other-pill" aria-label="Other player" hidden>P2: <strong>0</strong></span>
     </div>
 
     <div class="mw-top-right">
@@ -57,6 +59,10 @@
           <p class="mw-subtitle">8 Worlds • 32 Levels • Collect <strong>+ − × ÷</strong> runes &amp; rescue every Star Owl!</p>
           <div id="map-congrats" class="mw-congrats" hidden>🎉 You rescued the Grand Number Queen! All 8 realms celebrate! 🎉</div>
           <div id="map-stats" class="mw-stats-bar">🦉 0/32 Owls • ✨ 0 Runes</div>
+          <div class="mw-mode-toggle" role="group" aria-label="Number of players">
+            <button type="button" id="btn-mode-1p" class="mw-mode-btn is-active" aria-pressed="true">1 Player</button>
+            <button type="button" id="btn-mode-2p" class="mw-mode-btn" aria-pressed="false">2 Players</button>
+          </div>
           <div>
             <button type="button" id="btn-continue" class="mw-primary-btn">▶ Play 1-1 · Spellbook Meadow</button>
           </div>
@@ -87,6 +93,50 @@
           <div id="brain-prompt" class="mw-brain-prompt">24 + 19 = ?</div>
           <div id="brain-choices" class="mw-brain-choices" role="group" aria-label="Answer choices"></div>
           <div id="brain-feedback" class="mw-brain-feedback" role="status" aria-live="polite" hidden></div>
+        </div>
+      </section>
+
+      <!-- 2P Tap-to-Start Handoff Overlay -->
+      <section id="handoff-overlay" class="mw-overlay" role="dialog" aria-modal="true" aria-label="Next player turn" hidden>
+        <div id="handoff-card" class="mw-card mw-handoff-card is-p2">
+          <div id="handoff-prev-note" class="mw-handoff-notice" hidden></div>
+          <span id="handoff-badge" class="mw-handoff-badge">P2</span>
+          <h2 id="handoff-title" class="mw-handoff-title">PLAYER 2 READY!</h2>
+          <p id="handoff-sub" class="mw-handoff-sub">Pass the iPad to Player 2, then tap to start your turn.</p>
+          <div id="handoff-stats" class="mw-handoff-stats">
+            <span class="mw-hstat"><span>Level</span><strong id="ho-level">1-1</strong></span>
+            <span class="mw-hstat"><span>Hearts</span><strong id="ho-lives">♥♥♥</strong></span>
+            <span class="mw-hstat"><span>Score</span><strong id="ho-score">0</strong></span>
+          </div>
+          <div id="handoff-board" class="mw-2p-mini-board"></div>
+          <button type="button" id="btn-start-turn" class="mw-primary-btn mw-handoff-btn">▶ Start Player 2 Turn</button>
+        </div>
+      </section>
+
+      <!-- 2P Final Results Overlay -->
+      <section id="results-2p-overlay" class="mw-overlay" role="dialog" aria-modal="true" aria-label="2-Player Results" hidden>
+        <div class="mw-card mw-results-card">
+          <span class="mw-brain-kicker">2-Player Complete!</span>
+          <h2 id="res-2p-title" class="mw-results-title">🏆 PLAYER 1 WINS!</h2>
+          <p id="res-2p-sub" class="mw-subtitle">Awesome teamwork, wizards!</p>
+          <div class="mw-results-grid">
+            <div id="res-p1-card" class="mw-res-player is-p1">
+              <div class="mw-res-badge">P1</div>
+              <div class="mw-res-name">Player 1</div>
+              <div id="res-p1-score" class="mw-res-score">0</div>
+              <div id="res-p1-meta" class="mw-res-meta">World 1-1 • ✨ 0 • 🦉 0</div>
+            </div>
+            <div id="res-p2-card" class="mw-res-player is-p2">
+              <div class="mw-res-badge">P2</div>
+              <div class="mw-res-name">Player 2</div>
+              <div id="res-p2-score" class="mw-res-score">0</div>
+              <div id="res-p2-meta" class="mw-res-meta">World 1-1 • ✨ 0 • 🦉 0</div>
+            </div>
+          </div>
+          <div class="mw-results-actions">
+            <button type="button" id="btn-2p-play-again" class="mw-primary-btn">↺ Play Again</button>
+            <button type="button" id="btn-2p-to-map" class="mw-secondary-btn">🗺️ World Map</button>
+          </div>
         </div>
       </section>
 

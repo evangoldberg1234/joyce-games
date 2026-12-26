@@ -23,7 +23,7 @@
     <div class="mt-top-left">
       <a class="mt-back" href="../index.html" aria-label="Back to Joyce's Web">← Home</a>
     </div>
-    <div class="mt-title-pill">🧱 Math Tetris</div>
+    <div class="mt-title-pill"><span id="mt-player-badge" class="mt-player-badge is-p1" hidden>P1</span>🧱 Math Tetris</div>
     <div class="mt-top-right">
       <button type="button" id="btn-sound" class="mt-icon-btn" aria-label="Toggle sound" aria-pressed="false" title="Sound">🔊</button>
       <button type="button" id="btn-pause" class="mt-icon-btn" aria-label="Pause game" title="Pause">⏸</button>
@@ -31,6 +31,20 @@
   </header>
 
   <main class="mt-main">
+    <!-- 2P Alternating Scoreboard Strip (hidden in 1P solo mode) -->
+    <div id="mt-2p-bar" class="mt-2p-bar" aria-label="Two-player scoreboard" hidden>
+      <div id="bar-p1" class="mt-2p-chip is-p1 is-active">
+        <span class="mt-2p-tag">P1</span>
+        <strong id="bar-p1-score">0</strong>
+        <span id="bar-p1-lives" class="mt-2p-lives">♥♥♥</span>
+      </div>
+      <div id="bar-p2" class="mt-2p-chip is-p2">
+        <span class="mt-2p-tag">P2</span>
+        <strong id="bar-p2-score">0</strong>
+        <span id="bar-p2-lives" class="mt-2p-lives">♥♥♥</span>
+      </div>
+    </div>
+
     <!-- Compact stats strip for narrow/portrait phones -->
     <div class="mt-mini-stats" aria-label="Game stats">
       <div class="mt-stat-chip"><span>Score</span><strong id="m-score">0</strong></div>
@@ -101,6 +115,10 @@
       <span class="mt-kicker">Joyce's Arcade</span>
       <h1>🧱 Math Tetris</h1>
       <p>Clear 4 lines to finish each round and unlock a Math Round Break. Questions level up from mental math to pre-algebra!</p>
+      <div class="mt-mode-toggle" role="group" aria-label="Number of players">
+        <button type="button" id="btn-mode-1p" class="mt-mode-btn is-active" aria-pressed="true">1 Player</button>
+        <button type="button" id="btn-mode-2p" class="mt-mode-btn" aria-pressed="false">2 Players</button>
+      </div>
       <button type="button" id="btn-start" class="mt-primary-btn">▶ Play</button>
     </div>
   </section>
@@ -127,6 +145,50 @@
       <div class="mt-modal-actions">
         <button type="button" id="btn-resume" class="mt-primary-btn">▶ Keep Playing</button>
         <button type="button" id="btn-restart-pause" class="mt-secondary-btn">↺ Start Over</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2P Tap-to-Start Handoff Overlay -->
+  <section id="handoff-overlay" class="mt-overlay" role="dialog" aria-modal="true" aria-label="Next player turn" hidden>
+    <div id="handoff-card" class="mt-modal mt-handoff-card is-p2">
+      <div id="handoff-prev-note" class="mt-handoff-notice" hidden></div>
+      <span id="handoff-badge" class="mt-handoff-badge">P2</span>
+      <h2 id="handoff-title" class="mt-handoff-title">PLAYER 2 READY!</h2>
+      <p id="handoff-sub">Pass the iPad to Player 2, then tap below to start your turn!</p>
+      <div class="mt-handoff-stats">
+        <div class="mt-hstat"><span>Level</span><strong id="ho-level">1</strong></div>
+        <div class="mt-hstat"><span>Lives</span><strong id="ho-lives">♥♥♥</strong></div>
+        <div class="mt-hstat"><span>Score</span><strong id="ho-score">0</strong></div>
+      </div>
+      <div id="handoff-board" class="mt-2p-mini-board"></div>
+      <button type="button" id="btn-start-turn" class="mt-primary-btn mt-handoff-btn">▶ Start Player 2 Turn</button>
+    </div>
+  </section>
+
+  <!-- 2P Final Results Overlay -->
+  <section id="results-2p-overlay" class="mt-overlay" role="dialog" aria-modal="true" aria-label="2-Player Results" hidden>
+    <div class="mt-modal mt-results-card">
+      <span class="mt-kicker">2-Player Complete!</span>
+      <h2 id="res-2p-title">🏆 PLAYER 1 WINS!</h2>
+      <p id="res-2p-sub">Awesome stacking, players!</p>
+      <div class="mt-results-grid">
+        <div id="res-p1-card" class="mt-res-player is-p1">
+          <div class="mt-res-badge">P1</div>
+          <div class="mt-res-name">Player 1</div>
+          <div id="res-p1-score" class="mt-res-score">0</div>
+          <div id="res-p1-meta" class="mt-res-meta">0 lines • Round 1</div>
+        </div>
+        <div id="res-p2-card" class="mt-res-player is-p2">
+          <div class="mt-res-badge">P2</div>
+          <div class="mt-res-name">Player 2</div>
+          <div id="res-p2-score" class="mt-res-score">0</div>
+          <div id="res-p2-meta" class="mt-res-meta">0 lines • Round 1</div>
+        </div>
+      </div>
+      <div class="mt-modal-actions mt-results-actions">
+        <button type="button" id="btn-2p-play-again" class="mt-primary-btn">↺ Play Again</button>
+        <button type="button" id="btn-2p-menu" class="mt-secondary-btn">1P / 2P Menu</button>
       </div>
     </div>
   </section>

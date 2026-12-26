@@ -39,6 +39,47 @@
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   }
 
+  var PLAYER_THEMES = {
+    1: {
+      id: 1,
+      label: "P1",
+      name: "Player 1",
+      color: "#a855f7",
+      accent: "#ffd60a",
+      robeSmall: "#3730a3",
+      robeBig: "#4338ca",
+      robeArch: "#7c3aed",
+      cape: "#312e81",
+      capeArch: "#6d28d9",
+      trim: "#fbbf24",
+      trimArch: "#ffe066",
+      crystal: "#38bdf8",
+      crystalArch: "#ff66c4",
+      hatStar: "#ffe066"
+    },
+    2: {
+      id: 2,
+      label: "P2",
+      name: "Player 2",
+      color: "#14b8a6",
+      accent: "#5eead4",
+      robeSmall: "#0f766e",
+      robeBig: "#0d9488",
+      robeArch: "#0891b2",
+      cape: "#115e59",
+      capeArch: "#0e7490",
+      trim: "#5eead4",
+      trimArch: "#99f6e4",
+      crystal: "#fb7185",
+      crystalArch: "#fda4af",
+      hatStar: "#99f6e4"
+    }
+  };
+
+  function getPlayerTheme(playerNum) {
+    return playerNum === 2 ? PLAYER_THEMES[2] : PLAYER_THEMES[1];
+  }
+
   function defaultLives(kidMode) {
     return kidMode ? 5 : 3;
   }
@@ -241,6 +282,8 @@
       code: level.code,
       world: level.world,
       stage: level.stage,
+      playerNum: opts.playerNum === 2 ? 2 : 1,
+      twoPlayer: !!opts.twoPlayer,
       grid: Levels.cloneGrid(level.grid),
       multiHits: {},
       bumpedBlocks: [],
@@ -322,6 +365,8 @@
     var carriedLives = prevState.lives > 0 ? prevState.lives : defaultLives(prevState.kidMode);
     return createGameState(nextIndex, Object.assign({}, opts, {
       kidMode: opts.kidMode != null ? opts.kidMode : prevState.kidMode,
+      playerNum: opts.playerNum != null ? opts.playerNum : (prevState.playerNum || 1),
+      twoPlayer: opts.twoPlayer != null ? !!opts.twoPlayer : !!prevState.twoPlayer,
       lives: carriedLives,
       maxLives: prevState.maxLives || defaultLives(prevState.kidMode),
       score: prevState.score || 0,
@@ -344,6 +389,8 @@
       : (prevState && prevState.deathCount ? prevState.deathCount : 0);
     return createGameState(0, Object.assign({}, opts, {
       kidMode: kidMode,
+      playerNum: opts.playerNum != null ? opts.playerNum : (prevState && prevState.playerNum ? prevState.playerNum : 1),
+      twoPlayer: opts.twoPlayer != null ? !!opts.twoPlayer : !!(prevState && prevState.twoPlayer),
       lives: fullLives,
       maxLives: fullLives,
       score: 0,
@@ -355,6 +402,186 @@
       onDeath: opts.onDeath || (prevState && prevState.callbacks && prevState.callbacks.onDeath),
       onGameOver: opts.onGameOver || (prevState && prevState.callbacks && prevState.callbacks.onGameOver)
     }));
+  }
+
+  /* ---------- 2-Player Alternating (SNES Pass-the-Pad) Session ---------- */
+  function createPlayerSlot(playerNum, opts) {
+    opts = opts || {};
+    var kidMode = !!opts.kidMode;
+    var fullLives = defaultLives(kidMode);
+    var startIdx = clamp(Math.round(Number(opts.levelIdx) || 0), 0, Levels.LEVEL_COUNT - 1);
+    return {
+      playerNum: playerNum,
+      name: playerNum === 2 ? "Player 2" : "Player 1",
+      lives: opts.lives != null ? Math.max(0, Math.round(Number(opts.lives))) : fullLives,
+      maxLives: fullLives,
+      score: 0,
+      levelIdx: startIdx,
+      code: Levels.getLevel(startIdx).code,
+      power: kidMode ? "big" : "small",
+      completedRunes: 0,
+      completedOwls: 0,
+      runes: 0,
+      owls: 0,
+      deathCount: Math.max(0, Math.round(Number(opts.deathCount) || 0)),
+      gameOver: false,
+      savedState: null
+    };
+  }
+
+  function createTwoPlayerSession(opts) {
+    opts = opts || {};
+    var kidMode = !!opts.kidMode;
+    var startIdx = clamp(Math.round(Number(opts.startLevelIdx) || 0), 0, Levels.LEVEL_COUNT - 1);
+    return {
+      playerCount: 2,
+      kidMode: kidMode,
+      startLevelIdx: startIdx,
+      activePlayer: 0, // 0 = P1, 1 = P2
+      allFinished: false,
+      players: [
+        createPlayerSlot(1, { kidMode: kidMode, levelIdx: startIdx }),
+        createPlayerSlot(2, { kidMode: kidMode, levelIdx: startIdx })
+      ]
+    };
+  }
+
+  function getActiveSlot(session) {
+    return session.players[session.activePlayer];
+  }
+
+  function syncSlotFromState(session, st) {
+    if (!session || !st) return null;
+    var idx = st.playerNum === 2 ? 1 : 0;
+    var slot = session.players[idx];
+    slot.lives = Math.max(0, st.lives);
+    slot.maxLives = st.maxLives || defaultLives(session.kidMode);
+    slot.score = Math.max(0, st.score || 0);
+    slot.levelIdx = st.levelIndex;
+    slot.code = st.code;
+    slot.power = st.player ? st.player.power : slot.power;
+    slot.runes = (slot.completedRunes || 0) + (st.treats || 0);
+    slot.owls = (slot.completedOwls || 0) + (st.kittensFound || 0);
+    slot.deathCount = Math.max(0, st.deathCount || 0);
+    slot.gameOver = !!st.gameOver || slot.lives <= 0;
+    slot.savedState = slot.gameOver ? null : st;
+    return slot;
+  }
+
+  function recordSlotLevelClear(session, st, result) {
+    if (!session) return null;
+    var idx = (st && st.playerNum === 2) ? 1 : session.activePlayer;
+    var slot = session.players[idx];
+    slot.completedRunes = (slot.completedRunes || 0) + Math.max(0, Math.round(result.treats || 0));
+    slot.completedOwls = (slot.completedOwls || 0) + Math.max(0, Math.round(result.kittens || 0));
+    slot.runes = slot.completedRunes;
+    slot.owls = slot.completedOwls;
+    slot.score = Math.max(0, Math.round(result.score || slot.score));
+    slot.lives = Math.max(0, result.lives != null ? result.lives : slot.lives);
+    slot.power = result.power || slot.power;
+    if (result.index + 1 < Levels.LEVEL_COUNT) {
+      slot.levelIdx = result.index + 1;
+      slot.code = Levels.getLevel(slot.levelIdx).code;
+    } else {
+      slot.levelIdx = result.index;
+      slot.code = Levels.getLevel(slot.levelIdx).code;
+    }
+    return slot;
+  }
+
+  function createOrResumePlayerState(session, callbacks) {
+    var slot = getActiveSlot(session);
+    callbacks = callbacks || {};
+    if (slot.savedState && !slot.savedState.gameOver && slot.savedState.lives > 0) {
+      var resumed = slot.savedState;
+      resumed.callbacks = Object.assign({}, resumed.callbacks, callbacks);
+      resumed.playerNum = slot.playerNum;
+      resumed.twoPlayer = true;
+      resumed.lives = slot.lives;
+      resumed.score = slot.score;
+      resumed.deathCount = slot.deathCount;
+      resumed.awaitingBrainBreak = false;
+      resumed.phase = "playing";
+      return resumed;
+    }
+    var fresh = createGameState(slot.levelIdx, Object.assign({
+      kidMode: session.kidMode,
+      playerNum: slot.playerNum,
+      twoPlayer: true,
+      lives: slot.lives,
+      maxLives: slot.maxLives,
+      score: slot.score,
+      power: slot.power,
+      deathCount: slot.deathCount
+    }, callbacks));
+    slot.savedState = fresh;
+    return fresh;
+  }
+
+  function getTwoPlayerWinner(session) {
+    var p1 = session.players[0];
+    var p2 = session.players[1];
+    if (p1.score > p2.score) return 1;
+    if (p2.score > p1.score) return 2;
+    return 0; // tie
+  }
+
+  function resolveTurnAfterBrainBreak(session, activeState) {
+    var curIdx = session.activePlayer;
+    var cur = syncSlotFromState(session, activeState);
+    if (!cur.gameOver && activeState.awaitingBrainBreak) {
+      respawnAfterBrainBreak(activeState);
+      syncSlotFromState(session, activeState);
+    }
+    var otherIdx = 1 - curIdx;
+    var other = session.players[otherIdx];
+
+    if (other.lives > 0 && !other.gameOver) {
+      session.activePlayer = otherIdx;
+      return {
+        action: "handoff",
+        prevPlayer: cur.playerNum,
+        prevGameOver: cur.gameOver,
+        nextPlayer: other.playerNum,
+        nextIdx: otherIdx,
+        allFinished: false
+      };
+    }
+
+    if (cur.lives > 0 && !cur.gameOver) {
+      return {
+        action: "continue",
+        prevPlayer: cur.playerNum,
+        prevGameOver: false,
+        nextPlayer: cur.playerNum,
+        nextIdx: curIdx,
+        allFinished: false
+      };
+    }
+
+    session.allFinished = true;
+    return {
+      action: "results",
+      prevPlayer: cur.playerNum,
+      prevGameOver: true,
+      winner: getTwoPlayerWinner(session),
+      allFinished: true
+    };
+  }
+
+  function resetTwoPlayerSession(session, opts) {
+    opts = opts || {};
+    var kidMode = opts.kidMode != null ? !!opts.kidMode : !!(session && session.kidMode);
+    var fresh = createTwoPlayerSession({ kidMode: kidMode, startLevelIdx: 0 });
+    if (session) {
+      session.kidMode = fresh.kidMode;
+      session.startLevelIdx = 0;
+      session.activePlayer = 0;
+      session.allFinished = false;
+      session.players = fresh.players;
+      return session;
+    }
+    return fresh;
   }
 
   function activeGrid(state) {
@@ -590,6 +817,7 @@
     }
     sound(state, isGameOver ? "levelFail" : "hurt");
     var info = {
+      playerNum: state.playerNum || 1,
       deathCount: state.deathCount,
       livesLeft: state.lives,
       gameOver: isGameOver,
@@ -1486,6 +1714,8 @@
     TILE: TILE,
     ROWS: ROWS,
     PHYSICS: P,
+    PLAYER_THEMES: PLAYER_THEMES,
+    getPlayerTheme: getPlayerTheme,
     isSolidChar: isSolidChar,
     defaultLives: defaultLives,
     defaultSave: defaultSave,
@@ -1497,6 +1727,14 @@
     createGameState: createGameState,
     createNextLevelState: createNextLevelState,
     restartAfterGameOver: restartAfterGameOver,
+    createTwoPlayerSession: createTwoPlayerSession,
+    getActiveSlot: getActiveSlot,
+    syncSlotFromState: syncSlotFromState,
+    recordSlotLevelClear: recordSlotLevelClear,
+    createOrResumePlayerState: createOrResumePlayerState,
+    resolveTurnAfterBrainBreak: resolveTurnAfterBrainBreak,
+    getTwoPlayerWinner: getTwoPlayerWinner,
+    resetTwoPlayerSession: resetTwoPlayerSession,
     step: step,
     hitBlock: hitBlock,
     hurtPlayer: hurtPlayer,

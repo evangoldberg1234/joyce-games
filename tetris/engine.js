@@ -14,6 +14,7 @@
   var COLS = 10;
   var ROWS = 20;
   var LINES_PER_ROUND = 4;
+  var DEFAULT_2P_LIVES = 3;
 
   var PIECE_COLORS = {
     I: { fill: "#28d7ff", light: "#99f3ff", dark: "#0a8db0" },
@@ -184,6 +185,8 @@
 
   function createState(opts) {
     opts = opts || {};
+    var startLives = opts.lives != null ? Math.max(0, Math.round(Number(opts.lives))) : 1;
+    var maxLives = opts.maxLives != null ? Math.max(startLives, Math.round(Number(opts.maxLives))) : Math.max(1, startLives);
     var state = {
       board: makeBoard(),
       rng: opts.rng || Math.random,
@@ -201,6 +204,8 @@
       linesPerRound: opts.linesPerRound || LINES_PER_ROUND,
       mathStreak: 0,
       mathSolved: 0,
+      lives: startLives,
+      maxLives: maxLives,
       dropTimer: 0,
       lockTimer: 0,
       clearingRows: [],
@@ -213,6 +218,158 @@
     ensureQueue(state, 4);
     spawnPiece(state);
     return state;
+  }
+
+  function resetBoardKeepProgress(state) {
+    state.board = makeBoard();
+    state.hold = null;
+    state.canHold = true;
+    state.current = null;
+    state.clearingRows = [];
+    state.clearTimer = 0;
+    state.dropTimer = 0;
+    state.lockTimer = 0;
+    state.combo = 0;
+    state.pendingRoundBreak = false;
+    state.gameOver = false;
+    ensureQueue(state, 4);
+    spawnPiece(state);
+    return state;
+  }
+
+  function advanceAfterDeathMath(state, bonusPoints) {
+    var bonus = bonusPoints == null ? 250 : bonusPoints;
+    state.score += bonus;
+    if (state.score > state.bestScore) state.bestScore = state.score;
+    state.mathSolved += 1;
+    state.mathStreak += 1;
+    return state;
+  }
+
+  /* ---------- 2-Player Alternating (SNES Pass-the-Pad) Session ---------- */
+  function createTwoPlayerSession(opts) {
+    opts = opts || {};
+    var livesPerPlayer = opts.lives != null ? Math.max(1, Math.round(Number(opts.lives))) : DEFAULT_2P_LIVES;
+    var rng1 = opts.rng1 || opts.rng || Math.random;
+    var rng2 = opts.rng2 || opts.rng || Math.random;
+    var lpr = opts.linesPerRound || LINES_PER_ROUND;
+    return {
+      playerCount: 2,
+      livesPerPlayer: livesPerPlayer,
+      activePlayer: 0, // 0 = P1, 1 = P2
+      allFinished: false,
+      players: [
+        {
+          playerNum: 1,
+          name: "Player 1",
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          deathCount: 0,
+          gameOver: false,
+          state: createState({ rng: rng1, linesPerRound: lpr, lives: livesPerPlayer, maxLives: livesPerPlayer, bestScore: opts.bestScore })
+        },
+        {
+          playerNum: 2,
+          name: "Player 2",
+          lives: livesPerPlayer,
+          maxLives: livesPerPlayer,
+          deathCount: 0,
+          gameOver: false,
+          state: createState({ rng: rng2, linesPerRound: lpr, lives: livesPerPlayer, maxLives: livesPerPlayer, bestScore: opts.bestScore })
+        }
+      ]
+    };
+  }
+
+  function getActiveSlot(session) {
+    return session.players[session.activePlayer];
+  }
+
+  function recordTwoPlayerTopOut(session) {
+    var slot = getActiveSlot(session);
+    slot.lives = Math.max(0, slot.lives - 1);
+    slot.state.lives = slot.lives;
+    slot.deathCount += 1;
+    slot.gameOver = slot.lives <= 0;
+    slot.state.gameOver = true;
+    return {
+      playerNum: slot.playerNum,
+      livesLeft: slot.lives,
+      gameOver: slot.gameOver,
+      deathCount: slot.deathCount,
+      score: slot.state.score
+    };
+  }
+
+  function getTwoPlayerWinner(session) {
+    var s1 = session.players[0].state.score;
+    var s2 = session.players[1].state.score;
+    if (s1 > s2) return 1;
+    if (s2 > s1) return 2;
+    return 0; // tie
+  }
+
+  function resolveTwoPlayerAfterTopOut(session) {
+    var curIdx = session.activePlayer;
+    var cur = session.players[curIdx];
+    if (!cur.gameOver && cur.lives > 0) {
+      resetBoardKeepProgress(cur.state);
+    }
+
+    var otherIdx = 1 - curIdx;
+    var other = session.players[otherIdx];
+    if (other.lives > 0 && !other.gameOver) {
+      session.activePlayer = otherIdx;
+      return {
+        action: "handoff",
+        prevPlayer: cur.playerNum,
+        prevGameOver: cur.gameOver,
+        nextPlayer: other.playerNum,
+        nextIdx: otherIdx,
+        allFinished: false
+      };
+    }
+
+    if (cur.lives > 0 && !cur.gameOver) {
+      return {
+        action: "continue",
+        prevPlayer: cur.playerNum,
+        prevGameOver: false,
+        nextPlayer: cur.playerNum,
+        nextIdx: curIdx,
+        allFinished: false
+      };
+    }
+
+    session.allFinished = true;
+    return {
+      action: "results",
+      prevPlayer: cur.playerNum,
+      prevGameOver: true,
+      winner: getTwoPlayerWinner(session),
+      allFinished: true
+    };
+  }
+
+  function resetTwoPlayerSession(session, opts) {
+    opts = opts || {};
+    var livesPerPlayer = opts.lives != null ? opts.lives : (session ? session.livesPerPlayer : DEFAULT_2P_LIVES);
+    var fresh = createTwoPlayerSession({
+      lives: livesPerPlayer,
+      bestScore: opts.bestScore,
+      linesPerRound: opts.linesPerRound,
+      rng: opts.rng,
+      rng1: opts.rng1,
+      rng2: opts.rng2
+    });
+    if (session) {
+      session.livesPerPlayer = fresh.livesPerPlayer;
+      session.activePlayer = 0;
+      session.allFinished = false;
+      session.players = fresh.players;
+      return session;
+    }
+    return fresh;
   }
 
   function getGhostY(state) {
@@ -427,10 +584,18 @@
     COLS: COLS,
     ROWS: ROWS,
     LINES_PER_ROUND: LINES_PER_ROUND,
+    DEFAULT_2P_LIVES: DEFAULT_2P_LIVES,
     PIECE_TYPES: PIECE_TYPES,
     PIECE_COLORS: PIECE_COLORS,
     SHAPES: SHAPES,
     createState: createState,
+    resetBoardKeepProgress: resetBoardKeepProgress,
+    createTwoPlayerSession: createTwoPlayerSession,
+    getActiveSlot: getActiveSlot,
+    recordTwoPlayerTopOut: recordTwoPlayerTopOut,
+    resolveTwoPlayerAfterTopOut: resolveTwoPlayerAfterTopOut,
+    getTwoPlayerWinner: getTwoPlayerWinner,
+    resetTwoPlayerSession: resetTwoPlayerSession,
     getCells: getCells,
     collides: collides,
     getGhostY: getGhostY,
@@ -442,6 +607,7 @@
     tick: tick,
     finishLineClear: finishLineClear,
     advanceAfterMath: advanceAfterMath,
+    advanceAfterDeathMath: advanceAfterDeathMath,
     dropInterval: dropInterval
   };
 });

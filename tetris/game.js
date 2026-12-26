@@ -17,8 +17,13 @@
 
   var startOverlay = document.getElementById("start-overlay");
   var mathOverlay = document.getElementById("math-overlay");
+  var mathModal = mathOverlay ? mathOverlay.querySelector(".mt-modal") : null;
   var pauseOverlay = document.getElementById("pause-overlay");
   var goOverlay = document.getElementById("gameover-overlay");
+  var handoffOverlay = document.getElementById("handoff-overlay");
+  var results2pOverlay = document.getElementById("results-2p-overlay");
+  var twoPBar = document.getElementById("mt-2p-bar");
+  var playerBadge = document.getElementById("mt-player-badge");
 
   function loadBest() {
     try { return Math.max(0, Number(root.localStorage.getItem(BEST_KEY)) || 0); }
@@ -29,8 +34,13 @@
     catch (err) { /* ignore */ }
   }
 
+  var playerCount = 1; // 1 (default solo) | 2 (SNES alternating pass-the-pad)
+  var session = null;
   var state = Engine.createState({ bestScore: loadBest() });
-  var mode = "start"; // start | playing | math | paused | gameover
+  var mode = "start"; // start | playing | math | paused | gameover | handoff | results2p
+  var mathReason = "round"; // round | death
+  var mathTier = 1;
+  var mathWasLastLife = false;
   var mathHistory = MathGen.createHistory(24);
   var currentQuestion = null;
   var mathBusy = false;
@@ -42,6 +52,42 @@
   var cellSize = 28;
   var lastTime = 0;
   var timeNow = 0;
+
+  function isTwoPlayer() {
+    return playerCount === 2 && !!session;
+  }
+
+  function activePlayerNum() {
+    return isTwoPlayer() ? (session.activePlayer + 1) : 1;
+  }
+
+  function heartsText(count) {
+    var shown = Math.min(5, Math.max(0, count));
+    var out = "";
+    for (var i = 0; i < shown; i++) out += "♥";
+    return out || "0";
+  }
+
+  function syncPlayerChrome() {
+    var twoP = isTwoPlayer();
+    var pNum = activePlayerNum();
+    document.body.classList.toggle("is-2p", twoP);
+    document.body.setAttribute("data-player", String(pNum));
+    if (twoPBar) twoPBar.hidden = !twoP;
+    if (playerBadge) {
+      playerBadge.hidden = !twoP;
+      if (twoP) {
+        playerBadge.textContent = "P" + pNum;
+        playerBadge.classList.toggle("is-p1", pNum === 1);
+        playerBadge.classList.toggle("is-p2", pNum === 2);
+      }
+    }
+    if (mathModal) {
+      mathModal.classList.toggle("is-p1", twoP && pNum === 1);
+      mathModal.classList.toggle("is-p2", twoP && pNum === 2);
+      mathModal.classList.toggle("is-gameover", mathReason === "death" && mathWasLastLife);
+    }
+  }
 
   /* ---------- Particles & Popups ---------- */
   function spawnLineParticles(rows) {
@@ -309,20 +355,64 @@
     }
     var note = document.getElementById("round-note");
     if (note) note.textContent = Math.min(state.linesPerRound, state.linesInRound) + " / " + state.linesPerRound + " lines";
+
+    if (isTwoPlayer()) {
+      var p1 = session.players[0];
+      var p2 = session.players[1];
+      var p1Score = document.getElementById("bar-p1-score");
+      var p2Score = document.getElementById("bar-p2-score");
+      var p1Lives = document.getElementById("bar-p1-lives");
+      var p2Lives = document.getElementById("bar-p2-lives");
+      var barP1 = document.getElementById("bar-p1");
+      var barP2 = document.getElementById("bar-p2");
+      if (p1Score) p1Score.textContent = String(p1.state.score);
+      if (p2Score) p2Score.textContent = String(p2.state.score);
+      if (p1Lives) p1Lives.textContent = p1.gameOver ? "OUT" : heartsText(p1.lives);
+      if (p2Lives) p2Lives.textContent = p2.gameOver ? "OUT" : heartsText(p2.lives);
+      if (barP1) {
+        barP1.classList.toggle("is-active", session.activePlayer === 0 && !p1.gameOver);
+        barP1.classList.toggle("is-out", p1.gameOver);
+      }
+      if (barP2) {
+        barP2.classList.toggle("is-active", session.activePlayer === 1 && !p2.gameOver);
+        barP2.classList.toggle("is-out", p2.gameOver);
+      }
+    }
   }
 
-  /* ---------- Math Round Break Modal ---------- */
+  /* ---------- Math Round / Top-Out Break Modal ---------- */
   function showMathQuestion(tier, isRetry) {
     currentQuestion = MathGen.generate(tier, { history: mathHistory });
     mathBusy = false;
     var kicker = document.getElementById("math-kicker");
+    var titleEl = mathOverlay ? mathOverlay.querySelector("h2") : null;
     var tierEl = document.getElementById("math-tier");
     var streakEl = document.getElementById("math-streak");
     var promptEl = document.getElementById("math-prompt");
     var choicesEl = document.getElementById("math-choices");
     var fbEl = document.getElementById("math-feedback");
 
-    if (kicker) kicker.textContent = isRetry ? "Fresh Question · Round " + state.round : "Round " + state.round + " Clear!";
+    var twoP = isTwoPlayer();
+    var pPrefix = twoP ? ("P" + activePlayerNum() + " · ") : "";
+
+    if (kicker) {
+      if (mathReason === "death") {
+        if (mathWasLastLife) {
+          kicker.textContent = pPrefix + (isRetry ? "Fresh Final Question" : "OUT OF LIVES!");
+        } else {
+          kicker.textContent = pPrefix + (isRetry ? "Fresh Question · Break" : "Top Out! Math Break");
+        }
+      } else {
+        kicker.textContent = pPrefix + (isRetry ? "Fresh Question · Round " + state.round : "Round " + state.round + " Clear!");
+      }
+    }
+    if (titleEl) {
+      if (mathReason === "death") {
+        titleEl.textContent = mathWasLastLife ? "Player " + activePlayerNum() + " Game Over!" : "Math Brain Break!";
+      } else {
+        titleEl.textContent = "Math Round Break";
+      }
+    }
     if (tierEl) tierEl.textContent = "Tier " + currentQuestion.tier + ": " + currentQuestion.tierLabel;
     if (streakEl) streakEl.textContent = "🔥 Streak: " + state.mathStreak;
     if (promptEl) promptEl.textContent = currentQuestion.prompt;
@@ -345,12 +435,30 @@
 
   function openMathBreak() {
     mode = "math";
+    mathReason = "round";
+    mathTier = state.round;
+    mathWasLastLife = false;
     stopAllRepeats();
     softHolding = false;
     mathMissedOnce = false;
+    syncPlayerChrome();
     Audio.roundBreak();
     if (mathOverlay) mathOverlay.hidden = false;
-    showMathQuestion(state.round, false);
+    showMathQuestion(mathTier, false);
+  }
+
+  function openDeathMathBreak(topOutInfo) {
+    mode = "math";
+    mathReason = "death";
+    mathTier = Math.max(1, Math.max(topOutInfo.deathCount, state.round));
+    mathWasLastLife = !!topOutInfo.gameOver;
+    stopAllRepeats();
+    softHolding = false;
+    mathMissedOnce = false;
+    syncPlayerChrome();
+    Audio.gameOver();
+    if (mathOverlay) mathOverlay.hidden = false;
+    showMathQuestion(mathTier, false);
   }
 
   function handleMathAnswer(btn, picked) {
@@ -361,20 +469,64 @@
       mathBusy = true;
       btn.classList.add("is-correct");
       Audio.correct();
-      if (fbEl) {
-        fbEl.hidden = false;
-        fbEl.className = "mt-feedback is-good";
-        fbEl.textContent = "Awesome! +" + (250 * state.level) + " Round Bonus!";
+      var wasDeath = mathReason === "death";
+      var wasLastLife = mathWasLastLife;
+      if (wasDeath) {
+        if (mathMissedOnce) state.mathStreak = 0;
+        Engine.advanceAfterDeathMath(state, 250);
+        if (mathMissedOnce) state.mathStreak = 0;
+        var otherSlot = isTwoPlayer() ? session.players[1 - session.activePlayer] : null;
+        var otherAlive = !!(otherSlot && otherSlot.lives > 0 && !otherSlot.gameOver);
+        if (fbEl) {
+          fbEl.hidden = false;
+          fbEl.className = "mt-feedback is-good";
+          if (otherAlive) {
+            fbEl.textContent = wasLastLife
+              ? "Nice! +250 — passing to Player " + otherSlot.playerNum + "!"
+              : "Yes! +250 — passing to Player " + otherSlot.playerNum + "!";
+          } else if (wasLastLife) {
+            fbEl.textContent = "Awesome! Showing final 2-Player scores...";
+          } else {
+            fbEl.textContent = "Yes! +250 — fresh board, keep going!";
+          }
+        }
+        updateHud();
+        window.setTimeout(function () {
+          mathReason = "round";
+          mathWasLastLife = false;
+          if (mathOverlay) mathOverlay.hidden = true;
+          syncPlayerChrome();
+          var outcome = Engine.resolveTwoPlayerAfterTopOut(session);
+          if (outcome.action === "handoff") {
+            openHandoff(outcome.prevPlayer, outcome.prevGameOver);
+          } else if (outcome.action === "results") {
+            openResults2P();
+          } else {
+            particles = [];
+            popups = [];
+            state = Engine.getActiveSlot(session).state;
+            mode = "playing";
+            syncPlayerChrome();
+            updateHud();
+            addPopup("KEEP GOING!", (Engine.ROWS * cellSize) * 0.42, "#70f5a8");
+          }
+        }, 850);
+      } else {
+        if (fbEl) {
+          fbEl.hidden = false;
+          fbEl.className = "mt-feedback is-good";
+          fbEl.textContent = "Awesome! +" + (250 * state.level) + " Round Bonus!";
+        }
+        if (mathMissedOnce) state.mathStreak = 0;
+        Engine.advanceAfterMath(state, 250);
+        if (mathMissedOnce) state.mathStreak = 0;
+        updateHud();
+        window.setTimeout(function () {
+          if (mathOverlay) mathOverlay.hidden = true;
+          mode = "playing";
+          addPopup("ROUND " + state.round + "!", (Engine.ROWS * cellSize) * 0.42, "#70f5a8");
+        }, 850);
       }
-      if (mathMissedOnce) state.mathStreak = 0;
-      Engine.advanceAfterMath(state, 250);
-      if (mathMissedOnce) state.mathStreak = 0;
-      updateHud();
-      window.setTimeout(function () {
-        if (mathOverlay) mathOverlay.hidden = true;
-        mode = "playing";
-        addPopup("ROUND " + state.round + "!", (Engine.ROWS * cellSize) * 0.42, "#70f5a8");
-      }, 850);
     } else {
       mathBusy = true;
       mathMissedOnce = true;
@@ -389,7 +541,7 @@
       }
       updateHud();
       window.setTimeout(function () {
-        showMathQuestion(state.round, true);
+        showMathQuestion(mathTier, true);
       }, 1500);
     }
   }
@@ -431,7 +583,138 @@
     updateHud();
   }
 
+  function openHandoff(prevPlayerNum, prevGameOver) {
+    stopAllRepeats();
+    softHolding = false;
+    particles = [];
+    popups = [];
+    mode = "handoff";
+    if (mathOverlay) mathOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (goOverlay) goOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
+
+    var nextSlot = Engine.getActiveSlot(session);
+    var pNum = nextSlot.playerNum;
+    var p1 = session.players[0];
+    var p2 = session.players[1];
+
+    state = nextSlot.state;
+    syncPlayerChrome();
+    updateHud();
+
+    var card = document.getElementById("handoff-card");
+    if (card) {
+      card.classList.toggle("is-p1", pNum === 1);
+      card.classList.toggle("is-p2", pNum === 2);
+    }
+    var prevNote = document.getElementById("handoff-prev-note");
+    if (prevNote) {
+      if (prevGameOver) {
+        var prevSlot = session.players[prevPlayerNum === 2 ? 1 : 0];
+        prevNote.hidden = false;
+        prevNote.textContent = "Player " + prevPlayerNum + " is out of lives! Final Score: " + prevSlot.state.score;
+      } else {
+        prevNote.hidden = true;
+      }
+    }
+    var badge = document.getElementById("handoff-badge");
+    if (badge) badge.textContent = "P" + pNum;
+    var title = document.getElementById("handoff-title");
+    if (title) title.textContent = "PLAYER " + pNum + " READY!";
+    var sub = document.getElementById("handoff-sub");
+    if (sub) {
+      sub.textContent = prevGameOver
+        ? "Pass the iPad to Player " + pNum + " — keep stacking until your lives run out!"
+        : "Pass the iPad to Player " + pNum + ", then tap below to start your turn!";
+    }
+    var hoLevel = document.getElementById("ho-level");
+    var hoLives = document.getElementById("ho-lives");
+    var hoScore = document.getElementById("ho-score");
+    if (hoLevel) hoLevel.textContent = "Lv " + nextSlot.state.level;
+    if (hoLives) hoLives.textContent = heartsText(nextSlot.lives);
+    if (hoScore) hoScore.textContent = String(nextSlot.state.score);
+
+    var board = document.getElementById("handoff-board");
+    if (board) {
+      board.innerHTML =
+        '<div class="mt-2p-mini-row is-p1' + (pNum === 1 ? " is-next" : "") + (p1.gameOver ? " is-out" : "") + '">' +
+          '<strong>P1</strong><span>Lv ' + p1.state.level + '</span><span>' + (p1.gameOver ? "OUT" : heartsText(p1.lives)) + '</span><span>★ ' + p1.state.score + '</span>' +
+        '</div>' +
+        '<div class="mt-2p-mini-row is-p2' + (pNum === 2 ? " is-next" : "") + (p2.gameOver ? " is-out" : "") + '">' +
+          '<strong>P2</strong><span>Lv ' + p2.state.level + '</span><span>' + (p2.gameOver ? "OUT" : heartsText(p2.lives)) + '</span><span>★ ' + p2.state.score + '</span>' +
+        '</div>';
+    }
+    var startTurnBtn = document.getElementById("btn-start-turn");
+    if (startTurnBtn) startTurnBtn.textContent = "▶ Start Player " + pNum + " Turn";
+    if (handoffOverlay) handoffOverlay.hidden = false;
+    resizeBoard();
+    render();
+  }
+
+  function startActiveTurn() {
+    if (mode !== "handoff" || !isTwoPlayer()) return;
+    Audio.unlock();
+    stopAllRepeats();
+    softHolding = false;
+    state = Engine.getActiveSlot(session).state;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    mode = "playing";
+    syncPlayerChrome();
+    resizeBoard();
+    updateHud();
+  }
+
+  function openResults2P() {
+    stopAllRepeats();
+    softHolding = false;
+    mode = "results2p";
+    if (mathOverlay) mathOverlay.hidden = true;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (goOverlay) goOverlay.hidden = true;
+
+    var p1 = session.players[0];
+    var p2 = session.players[1];
+    saveBest(Math.max(loadBest(), p1.state.score, p2.state.score));
+    var winner = Engine.getTwoPlayerWinner(session);
+
+    var titleEl = document.getElementById("res-2p-title");
+    var subEl = document.getElementById("res-2p-sub");
+    if (titleEl) {
+      titleEl.textContent = winner === 1 ? "🏆 PLAYER 1 WINS!"
+        : winner === 2 ? "🏆 PLAYER 2 WINS!"
+        : "🤝 IT'S A TIE!";
+    }
+    if (subEl) {
+      subEl.textContent = winner === 0
+        ? "Tied score! Rematch time!"
+        : "Player " + winner + " stacked the highest score!";
+    }
+    var p1Card = document.getElementById("res-p1-card");
+    var p2Card = document.getElementById("res-p2-card");
+    if (p1Card) p1Card.classList.toggle("is-winner", winner === 1 || winner === 0);
+    if (p2Card) p2Card.classList.toggle("is-winner", winner === 2 || winner === 0);
+
+    var p1Score = document.getElementById("res-p1-score");
+    var p2Score = document.getElementById("res-p2-score");
+    var p1Meta = document.getElementById("res-p1-meta");
+    var p2Meta = document.getElementById("res-p2-meta");
+    if (p1Score) p1Score.textContent = "★ " + p1.state.score;
+    if (p2Score) p2Score.textContent = "★ " + p2.state.score;
+    if (p1Meta) p1Meta.textContent = p1.state.lines + " lines • Round " + p1.state.round + " • 🧠 " + p1.state.mathSolved;
+    if (p2Meta) p2Meta.textContent = p2.state.lines + " lines • Round " + p2.state.round + " • 🧠 " + p2.state.mathSolved;
+    if (results2pOverlay) results2pOverlay.hidden = false;
+  }
+
   function triggerGameOver() {
+    if (isTwoPlayer()) {
+      var info = Engine.recordTwoPlayerTopOut(session);
+      saveBest(state.bestScore);
+      updateHud();
+      openDeathMathBreak(info);
+      return;
+    }
     mode = "gameover";
     stopAllRepeats();
     Audio.gameOver();
@@ -443,20 +726,61 @@
     if (goOverlay) goOverlay.hidden = false;
   }
 
-  function startNewGame() {
+  function startNewGame(forcePlayers) {
     Audio.unlock();
     stopAllRepeats();
     softHolding = false;
     particles = [];
     popups = [];
-    state = Engine.createState({ bestScore: loadBest() });
+    mathReason = "round";
+    mathWasLastLife = false;
+    if (forcePlayers === 1 || forcePlayers === 2) playerCount = forcePlayers;
+    if (playerCount === 2) {
+      session = Engine.createTwoPlayerSession({ bestScore: loadBest() });
+      state = Engine.getActiveSlot(session).state;
+    } else {
+      session = null;
+      state = Engine.createState({ bestScore: loadBest() });
+    }
     if (startOverlay) startOverlay.hidden = true;
     if (mathOverlay) mathOverlay.hidden = true;
     if (pauseOverlay) pauseOverlay.hidden = true;
     if (goOverlay) goOverlay.hidden = true;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
     mode = "playing";
+    syncPlayerChrome();
     resizeBoard();
     updateHud();
+  }
+
+  function openStartMenu() {
+    stopAllRepeats();
+    softHolding = false;
+    mode = "start";
+    if (mathOverlay) mathOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (goOverlay) goOverlay.hidden = true;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
+    if (startOverlay) startOverlay.hidden = false;
+    paintModeButtons();
+    syncPlayerChrome();
+  }
+
+  function paintModeButtons() {
+    var m1 = document.getElementById("btn-mode-1p");
+    var m2 = document.getElementById("btn-mode-2p");
+    var startBtn = document.getElementById("btn-start");
+    if (m1) {
+      m1.classList.toggle("is-active", playerCount === 1);
+      m1.setAttribute("aria-pressed", playerCount === 1 ? "true" : "false");
+    }
+    if (m2) {
+      m2.classList.toggle("is-active", playerCount === 2);
+      m2.setAttribute("aria-pressed", playerCount === 2 ? "true" : "false");
+    }
+    if (startBtn) startBtn.textContent = playerCount === 2 ? "▶ Start 2 Players" : "▶ Play";
   }
 
   function setPaused(paused) {
@@ -574,14 +898,33 @@
     }
     var btnPause = document.getElementById("btn-pause");
     if (btnPause) btnPause.addEventListener("click", function () { setPaused(mode === "playing"); });
+    var btnMode1 = document.getElementById("btn-mode-1p");
+    var btnMode2 = document.getElementById("btn-mode-2p");
+    if (btnMode1) btnMode1.addEventListener("click", function () {
+      Audio.unlock();
+      playerCount = 1;
+      paintModeButtons();
+    });
+    if (btnMode2) btnMode2.addEventListener("click", function () {
+      Audio.unlock();
+      playerCount = 2;
+      paintModeButtons();
+    });
     var btnStart = document.getElementById("btn-start");
-    if (btnStart) btnStart.addEventListener("click", startNewGame);
+    if (btnStart) btnStart.addEventListener("click", function () { startNewGame(playerCount); });
+    var btnStartTurn = document.getElementById("btn-start-turn");
+    if (btnStartTurn) btnStartTurn.addEventListener("click", startActiveTurn);
+    var btn2pAgain = document.getElementById("btn-2p-play-again");
+    if (btn2pAgain) btn2pAgain.addEventListener("click", function () { startNewGame(2); });
+    var btn2pMenu = document.getElementById("btn-2p-menu");
+    if (btn2pMenu) btn2pMenu.addEventListener("click", openStartMenu);
     var btnResume = document.getElementById("btn-resume");
     if (btnResume) btnResume.addEventListener("click", function () { setPaused(false); });
     var btnRestart = document.getElementById("btn-restart-pause");
-    if (btnRestart) btnRestart.addEventListener("click", startNewGame);
+    if (btnRestart) btnRestart.addEventListener("click", function () { startNewGame(playerCount); });
     var btnAgain = document.getElementById("btn-play-again");
-    if (btnAgain) btnAgain.addEventListener("click", startNewGame);
+    if (btnAgain) btnAgain.addEventListener("click", function () { startNewGame(playerCount); });
+    paintModeButtons();
   }
 
   function loop(now) {
@@ -621,8 +964,21 @@
     root.__mathTetrisTest = {
       getState: function () { return state; },
       getMode: function () { return mode; },
+      getPlayerCount: function () { return playerCount; },
+      getSession: function () { return session; },
       getQuestion: function () { return currentQuestion; },
+      setPlayerCount: function (n) {
+        playerCount = n === 2 ? 2 : 1;
+        paintModeButtons();
+        syncPlayerChrome();
+      },
       startNewGame: startNewGame,
+      startTwoPlayer: function () { startNewGame(2); },
+      startTurn: startActiveTurn,
+      triggerTopOut: function () {
+        state.gameOver = true;
+        triggerGameOver();
+      },
       openMathBreak: openMathBreak,
       fillNearClear: function () {
         for (var r = Engine.ROWS - 4; r < Engine.ROWS; r++) {

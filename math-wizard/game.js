@@ -16,12 +16,16 @@
   var pauseOverlay = document.getElementById("pause-overlay");
   var brainOverlay = document.getElementById("brain-overlay");
   var brainCard = brainOverlay ? brainOverlay.querySelector(".mw-brain-card") : null;
+  var handoffOverlay = document.getElementById("handoff-overlay");
+  var results2pOverlay = document.getElementById("results-2p-overlay");
   var bannerEl = document.getElementById("end-banner");
   var touchControls = document.getElementById("touch-controls");
 
   var save = Engine.loadSave();
   var selectedWorld = Math.floor((save.lastLevel || 0) / 4);
-  var mode = "map"; // map | playing | paused | ending | brain
+  var playerCount = 1; // 1 (default solo) | 2 (SNES alternating pass-the-pad)
+  var session = null;
+  var mode = "map"; // map | playing | paused | ending | brain | handoff | results2p
   var deathCount = save.deathCount || 0;
   var brainStreak = 0;
   var mathHistory = MathGen.createHistory(28);
@@ -29,6 +33,7 @@
   var brainBusy = false;
   var brainMissed = false;
   var brainIsGameOver = false;
+  var pendingHandoffPrevGO = false;
 
   var state = Engine.createGameState(save.lastLevel || 0, { kidMode: save.kidMode, deathCount: deathCount });
   var lastTime = 0;
@@ -46,10 +51,38 @@
     return Levels.getLevelByCode(m[1]).index;
   }
 
+  function isTwoPlayer() {
+    return playerCount === 2 && !!session;
+  }
+
+  function heartsText(count) {
+    var shown = Math.min(5, Math.max(0, count));
+    var out = "";
+    for (var i = 0; i < shown; i++) out += "♥";
+    if (count > 5) out += "+" + (count - 5);
+    return out || "0";
+  }
+
+  function syncPlayerChrome() {
+    var pNum = state.playerNum === 2 ? 2 : 1;
+    var twoP = isTwoPlayer();
+    document.body.classList.toggle("is-2p", twoP);
+    document.body.setAttribute("data-player", String(pNum));
+    var stage = document.querySelector(".mw-stage-wrap");
+    if (stage) {
+      stage.classList.toggle("is-2p", twoP);
+      stage.setAttribute("data-player", String(pNum));
+    }
+  }
+
   /* ---------- Escalating Per-Death Math Brain Break ---------- */
   function setBrainGameOverChrome(isGameOver) {
     if (brainOverlay) brainOverlay.classList.toggle("is-gameover", !!isGameOver);
-    if (brainCard) brainCard.classList.toggle("is-gameover", !!isGameOver);
+    if (brainCard) {
+      brainCard.classList.toggle("is-gameover", !!isGameOver);
+      brainCard.classList.toggle("is-p1", isTwoPlayer() && state.playerNum !== 2);
+      brainCard.classList.toggle("is-p2", isTwoPlayer() && state.playerNum === 2);
+    }
   }
 
   function showBrainQuestion(tier, isRetry) {
@@ -68,17 +101,24 @@
 
     setBrainGameOverChrome(brainIsGameOver);
 
+    var pPrefix = isTwoPlayer() ? ("P" + (state.playerNum === 2 ? 2 : 1) + " · ") : "";
+    var activeTier = isTwoPlayer() ? Math.max(1, state.deathCount || 1) : deathCount;
+    var otherSlot = isTwoPlayer() ? session.players[1 - session.activePlayer] : null;
+    var otherAlive = !!(otherSlot && otherSlot.lives > 0 && !otherSlot.gameOver);
+
     if (kicker) {
       if (brainIsGameOver) {
-        kicker.textContent = isRetry
-          ? "GAME OVER · Try a Fresh One · Break #" + deathCount
-          : "GAME OVER · Break #" + deathCount;
+        kicker.textContent = pPrefix + (isRetry
+          ? "GAME OVER · Try a Fresh One · Break #" + activeTier
+          : "GAME OVER · Break #" + activeTier);
       } else {
-        kicker.textContent = isRetry ? "Try a Fresh One · Break #" + deathCount : "Brain Break #" + deathCount;
+        kicker.textContent = pPrefix + (isRetry ? "Try a Fresh One · Break #" + activeTier : "Brain Break #" + activeTier);
       }
     }
     if (titleEl) {
-      titleEl.textContent = brainIsGameOver ? "Game Over! Math Break!" : "⚡ Math Brain Break!";
+      titleEl.textContent = brainIsGameOver
+        ? (isTwoPlayer() ? "Player " + state.playerNum + " Game Over!" : "Game Over! Math Break!")
+        : (isTwoPlayer() ? "⚡ P" + state.playerNum + " Math Break!" : "⚡ Math Brain Break!");
     }
     if (tierEl) tierEl.textContent = "Tier " + activeQuestion.tier + ": " + activeQuestion.tierLabel;
     if (streakEl) streakEl.textContent = "🔥 Streak: " + brainStreak;
@@ -92,13 +132,27 @@
     }
     if (subEl) {
       if (brainIsGameOver) {
-        subEl.textContent = isRetry
-          ? "Same tier — solve this to start a fresh run at World 1-1 with full hearts!"
-          : "All hearts lost! Solve this to reset to World 1-1 with full hearts and score 0!";
+        if (isTwoPlayer()) {
+          subEl.textContent = otherAlive
+            ? "All hearts lost! Solve this, then pass to Player " + otherSlot.playerNum + "!"
+            : "All hearts lost! Solve this to see the 2-Player Final Results!";
+        } else {
+          subEl.textContent = isRetry
+            ? "Same tier — solve this to start a fresh run at World 1-1 with full hearts!"
+            : "All hearts lost! Solve this to reset to World 1-1 with full hearts and score 0!";
+        }
       } else {
-        subEl.textContent = isRetry
-          ? "Same tier — you've got this!"
-          : "Solve this to respawn with +250 bonus! Next break will be Tier " + (tier + 1) + "!";
+        if (isTwoPlayer()) {
+          subEl.textContent = isRetry
+            ? "Same tier — you've got this!"
+            : otherAlive
+              ? "Solve this for +250, then pass the iPad to Player " + otherSlot.playerNum + "!"
+              : "Solve this for +250 and keep your solo run going!";
+        } else {
+          subEl.textContent = isRetry
+            ? "Same tier — you've got this!"
+            : "Solve this to respawn with +250 bonus! Next break will be Tier " + (tier + 1) + "!";
+        }
       }
     }
     if (promptEl) promptEl.textContent = activeQuestion.prompt;
@@ -121,22 +175,32 @@
 
   function openDeathBrainBreak(info) {
     clearInputs();
-    deathCount = Math.max(deathCount + 1, info && info.deathCount ? info.deathCount : deathCount + 1);
     brainIsGameOver = !!(info && info.gameOver) || state.lives <= 0;
-    state.deathCount = deathCount;
-    save.deathCount = deathCount;
-    Engine.recordBestScore(save, state.score);
-    if (brainIsGameOver) {
-      save.lastLevel = 0;
+    var breakTier;
+    if (isTwoPlayer()) {
+      var prevDC = state.deathCount || 0;
+      breakTier = Math.max(prevDC, info && info.deathCount ? info.deathCount : prevDC + 1);
+      state.deathCount = breakTier;
+      Engine.syncSlotFromState(session, state);
+      Engine.recordBestScore(save, state.score);
+    } else {
+      deathCount = Math.max(deathCount + 1, info && info.deathCount ? info.deathCount : deathCount + 1);
+      breakTier = deathCount;
+      state.deathCount = deathCount;
+      save.deathCount = deathCount;
+      Engine.recordBestScore(save, state.score);
+      if (brainIsGameOver) {
+        save.lastLevel = 0;
+      }
+      Engine.writeSave(save);
     }
-    Engine.writeSave(save);
 
     mode = "brain";
     brainMissed = false;
     if (touchControls) touchControls.hidden = true;
     if (brainOverlay) brainOverlay.hidden = false;
     updateHud();
-    showBrainQuestion(deathCount, false);
+    showBrainQuestion(breakTier, false);
   }
 
   function handleBrainAnswer(btn, picked, tier) {
@@ -149,19 +213,48 @@
       btn.classList.add("is-correct");
       Audio.correct();
       brainStreak = brainMissed ? 0 : brainStreak + 1;
+
+      var twoP = isTwoPlayer();
+      var otherSlot = twoP ? session.players[1 - session.activePlayer] : null;
+      var otherAlive = !!(otherSlot && otherSlot.lives > 0 && !otherSlot.gameOver);
+
       if (fbEl) {
         fbEl.hidden = false;
         fbEl.className = "mw-brain-feedback is-good";
-        fbEl.textContent = wasGameOver
-          ? "Yes! Restarting fresh at World 1-1 with full hearts!"
-          : "Yes! +250 Brain Power! Respawning...";
+        if (twoP) {
+          if (otherAlive) {
+            fbEl.textContent = wasGameOver
+              ? "Nice! Player " + state.playerNum + " finished — passing to Player " + otherSlot.playerNum + "!"
+              : "Yes! +250 Brain Power! Passing to Player " + otherSlot.playerNum + "!";
+          } else if (wasGameOver) {
+            fbEl.textContent = "Awesome! Showing final 2-Player scores...";
+          } else {
+            fbEl.textContent = "Yes! +250 Brain Power! Keep going, Player " + state.playerNum + "!";
+          }
+        } else {
+          fbEl.textContent = wasGameOver
+            ? "Yes! Restarting fresh at World 1-1 with full hearts!"
+            : "Yes! +250 Brain Power! Respawning...";
+        }
       }
       updateHud();
       window.setTimeout(function () {
         brainIsGameOver = false;
         setBrainGameOverChrome(false);
         if (brainOverlay) brainOverlay.hidden = true;
-        if (wasGameOver) {
+        if (twoP) {
+          var outcome = Engine.resolveTurnAfterBrainBreak(session, state);
+          if (outcome.action === "handoff") {
+            openHandoff(outcome.prevPlayer, outcome.prevGameOver);
+          } else if (outcome.action === "results") {
+            openResults2P();
+          } else {
+            mode = "playing";
+            if (touchControls) touchControls.hidden = false;
+            syncPlayerChrome();
+            updateHud();
+          }
+        } else if (wasGameOver) {
           restartFreshRun();
         } else {
           Engine.respawnAfterBrainBreak(state);
@@ -187,6 +280,152 @@
         showBrainQuestion(tier, true);
       }, 1500);
     }
+  }
+
+  /* ---------- 2P Handoff & Results ---------- */
+  function openHandoff(prevPlayerNum, prevGameOver) {
+    clearInputs();
+    hideEndBanner();
+    mode = "handoff";
+    pendingHandoffPrevGO = !!prevGameOver;
+    if (touchControls) touchControls.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (brainOverlay) brainOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
+
+    var nextSlot = Engine.getActiveSlot(session);
+    var pNum = nextSlot.playerNum;
+    var p1 = session.players[0];
+    var p2 = session.players[1];
+
+    var card = document.getElementById("handoff-card");
+    if (card) {
+      card.classList.toggle("is-p1", pNum === 1);
+      card.classList.toggle("is-p2", pNum === 2);
+    }
+    var prevNote = document.getElementById("handoff-prev-note");
+    if (prevNote) {
+      if (prevGameOver) {
+        var prevSlot = session.players[prevPlayerNum === 2 ? 1 : 0];
+        prevNote.hidden = false;
+        prevNote.textContent = "Player " + prevPlayerNum + " is out of hearts! Final Score: " + prevSlot.score;
+      } else {
+        prevNote.hidden = true;
+      }
+    }
+    var badge = document.getElementById("handoff-badge");
+    if (badge) badge.textContent = "P" + pNum;
+    var title = document.getElementById("handoff-title");
+    if (title) title.textContent = "PLAYER " + pNum + " READY!";
+    var sub = document.getElementById("handoff-sub");
+    if (sub) {
+      sub.textContent = prevGameOver
+        ? "Pass the iPad to Player " + pNum + " — keep playing until your run ends!"
+        : "Pass the iPad to Player " + pNum + ", then tap below to start your turn!";
+    }
+    var hoLevel = document.getElementById("ho-level");
+    var hoLives = document.getElementById("ho-lives");
+    var hoScore = document.getElementById("ho-score");
+    if (hoLevel) hoLevel.textContent = nextSlot.code;
+    if (hoLives) hoLives.textContent = heartsText(nextSlot.lives);
+    if (hoScore) hoScore.textContent = String(nextSlot.score);
+
+    var board = document.getElementById("handoff-board");
+    if (board) {
+      board.innerHTML =
+        '<div class="mw-2p-mini-row is-p1' + (pNum === 1 ? " is-next" : "") + (p1.gameOver ? " is-out" : "") + '">' +
+          '<strong>P1</strong><span>' + p1.code + '</span><span>' + (p1.gameOver ? "OUT" : heartsText(p1.lives)) + '</span><span>★ ' + p1.score + '</span>' +
+        '</div>' +
+        '<div class="mw-2p-mini-row is-p2' + (pNum === 2 ? " is-next" : "") + (p2.gameOver ? " is-out" : "") + '">' +
+          '<strong>P2</strong><span>' + p2.code + '</span><span>' + (p2.gameOver ? "OUT" : heartsText(p2.lives)) + '</span><span>★ ' + p2.score + '</span>' +
+        '</div>';
+    }
+    var startBtn = document.getElementById("btn-start-turn");
+    if (startBtn) startBtn.textContent = "▶ Start Player " + pNum + " Turn";
+
+    state = Engine.createOrResumePlayerState(session, makeLevelCallbacks());
+    syncPlayerChrome();
+    updateHud();
+    if (handoffOverlay) handoffOverlay.hidden = false;
+  }
+
+  function startActiveTurn() {
+    if (mode !== "handoff" || !isTwoPlayer()) return;
+    Audio.unlock();
+    clearInputs();
+    pendingHandoffPrevGO = false;
+    state = Engine.createOrResumePlayerState(session, makeLevelCallbacks());
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    mode = "playing";
+    if (touchControls) touchControls.hidden = false;
+    syncPlayerChrome();
+    updateHud();
+  }
+
+  function openResults2P() {
+    clearInputs();
+    hideEndBanner();
+    mode = "results2p";
+    if (touchControls) touchControls.hidden = true;
+    if (brainOverlay) brainOverlay.hidden = true;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+
+    var p1 = session.players[0];
+    var p2 = session.players[1];
+    Engine.recordBestScore(save, Math.max(p1.score, p2.score));
+    var winner = Engine.getTwoPlayerWinner(session);
+
+    var titleEl = document.getElementById("res-2p-title");
+    var subEl = document.getElementById("res-2p-sub");
+    if (titleEl) {
+      titleEl.textContent = winner === 1 ? "🏆 PLAYER 1 WINS!"
+        : winner === 2 ? "🏆 PLAYER 2 WINS!"
+        : "🤝 IT'S A TIE!";
+    }
+    if (subEl) {
+      subEl.textContent = winner === 0
+        ? "Matched scores! What an awesome wizard duel!"
+        : "Player " + winner + " topped the spellbook scoreboard!";
+    }
+    var p1Card = document.getElementById("res-p1-card");
+    var p2Card = document.getElementById("res-p2-card");
+    if (p1Card) p1Card.classList.toggle("is-winner", winner === 1 || winner === 0);
+    if (p2Card) p2Card.classList.toggle("is-winner", winner === 2 || winner === 0);
+
+    var p1Score = document.getElementById("res-p1-score");
+    var p2Score = document.getElementById("res-p2-score");
+    var p1Meta = document.getElementById("res-p1-meta");
+    var p2Meta = document.getElementById("res-p2-meta");
+    if (p1Score) p1Score.textContent = "★ " + p1.score;
+    if (p2Score) p2Score.textContent = "★ " + p2.score;
+    if (p1Meta) p1Meta.textContent = "World " + p1.code + " • ✨ " + p1.runes + " • 🦉 " + p1.owls + " • 🧠 " + p1.deathCount;
+    if (p2Meta) p2Meta.textContent = "World " + p2.code + " • ✨ " + p2.runes + " • 🦉 " + p2.owls + " • 🧠 " + p2.deathCount;
+
+    if (results2pOverlay) results2pOverlay.hidden = false;
+  }
+
+  function startTwoPlayerGame(startIdx) {
+    clearInputs();
+    hideEndBanner();
+    playerCount = 2;
+    brainIsGameOver = false;
+    setBrainGameOverChrome(false);
+    if (mapOverlay) mapOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    if (brainOverlay) brainOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
+
+    session = Engine.createTwoPlayerSession({
+      kidMode: save.kidMode,
+      startLevelIdx: startIdx != null ? startIdx : 0
+    });
+    state = Engine.createOrResumePlayerState(session, makeLevelCallbacks());
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    mode = "playing";
+    if (touchControls) touchControls.hidden = false;
+    syncPlayerChrome();
+    updateHud();
   }
 
   /* ---------- Input Handling (Multi-touch + Keyboard) ---------- */
@@ -403,6 +642,8 @@
 
   /* ---------- HUD ---------- */
   function updateHud() {
+    var playerEl = document.getElementById("hud-player");
+    var otherEl = document.getElementById("hud-other");
     var lvlEl = document.getElementById("hud-level");
     var runesEl = document.getElementById("hud-runes");
     var scoreEl = document.getElementById("hud-score");
@@ -412,17 +653,34 @@
     var powerEl = document.getElementById("hud-power");
     var sparkBtn = document.getElementById("btn-spark");
 
+    var twoP = isTwoPlayer();
+    if (playerEl) {
+      playerEl.hidden = !twoP;
+      if (twoP) {
+        var pNum = state.playerNum === 2 ? 2 : 1;
+        playerEl.textContent = "P" + pNum;
+        playerEl.classList.toggle("is-p1", pNum === 1);
+        playerEl.classList.toggle("is-p2", pNum === 2);
+      }
+    }
+    if (otherEl) {
+      otherEl.hidden = !twoP;
+      if (twoP) {
+        var oIdx = state.playerNum === 2 ? 0 : 1;
+        var oSlot = session.players[oIdx];
+        otherEl.classList.toggle("is-p1", oSlot.playerNum === 1);
+        otherEl.classList.toggle("is-p2", oSlot.playerNum === 2);
+        otherEl.innerHTML = "P" + oSlot.playerNum + ": <strong>" + (oSlot.gameOver ? "OUT" : oSlot.score) + "</strong>";
+      }
+    }
+
     if (lvlEl) lvlEl.textContent = state.code;
     if (runesEl) runesEl.textContent = String(state.treats);
     if (scoreEl) scoreEl.textContent = String(state.score);
     if (spritesEl) spritesEl.textContent = state.kittensFound + "/3";
-    if (tierEl) tierEl.textContent = "T" + Math.max(1, deathCount || 1);
+    if (tierEl) tierEl.textContent = "T" + Math.max(1, (twoP ? state.deathCount : deathCount) || 1);
     if (livesEl) {
-      var hearts = "";
-      var shown = Math.min(5, Math.max(0, state.lives));
-      for (var i = 0; i < shown; i++) hearts += "♥";
-      if (state.lives > 5) hearts += "+" + (state.lives - 5);
-      livesEl.textContent = hearts || "0";
+      livesEl.textContent = heartsText(state.lives);
     }
     if (powerEl) {
       var icon = state.player.starTimer > 0 ? "★"
@@ -464,16 +722,29 @@
       onWin: function (result) {
         mode = "ending";
         clearInputs();
-        Engine.recordLevelClear(save, result);
+        var twoP = isTwoPlayer();
+        if (twoP) {
+          Engine.recordSlotLevelClear(session, state, result);
+          Engine.recordBestScore(save, result.score);
+        } else {
+          Engine.recordLevelClear(save, result);
+        }
         var isFinal = result.index === Levels.LEVEL_COUNT - 1;
+        var pPrefix = twoP ? ("P" + state.playerNum + " · ") : "";
         showEndBanner(
-          isFinal ? "YOU SAVED THE GRAND NUMBER QUEEN!" : result.code + " CLEARED!",
+          isFinal ? (pPrefix + "YOU SAVED THE GRAND NUMBER QUEEN!") : (pPrefix + result.code + " CLEARED!"),
           "Rescued " + result.rescueCat.name + "! • " + result.treats + " runes • " + result.kittens + "/3 owls",
           isFinal ? "👑" : "🧙"
         );
         window.setTimeout(function () {
           hideEndBanner();
-          if (isFinal) {
+          if (twoP && isFinal) {
+            var curSlot = Engine.getActiveSlot(session);
+            curSlot.levelIdx = 0;
+            curSlot.code = Levels.getLevel(0).code;
+            curSlot.savedState = null;
+            startLevel(0, { carryRun: true });
+          } else if (isFinal) {
             state = Engine.restartAfterGameOver(state, makeLevelCallbacks());
             openMap(true);
           } else {
@@ -492,6 +763,14 @@
     if (mapOverlay) mapOverlay.hidden = true;
     if (pauseOverlay) pauseOverlay.hidden = true;
     if (brainOverlay) brainOverlay.hidden = true;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
+
+    if (isTwoPlayer()) {
+      startTwoPlayerGame(0);
+      return;
+    }
+
     save.lastLevel = 0;
     Engine.writeSave(save);
 
@@ -502,6 +781,7 @@
 
     mode = "playing";
     if (touchControls) touchControls.hidden = false;
+    syncPlayerChrome();
     updateHud();
   }
 
@@ -514,17 +794,29 @@
     if (mapOverlay) mapOverlay.hidden = true;
     if (pauseOverlay) pauseOverlay.hidden = true;
     if (brainOverlay) brainOverlay.hidden = true;
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
 
+    if (opts.fresh2P) {
+      startTwoPlayerGame(levelIndex);
+      return;
+    }
+
+    var twoP = isTwoPlayer();
     var mustReset = !!opts.freshRun || state.gameOver || state.lives <= 0;
     var targetIndex = opts.freshRun ? (opts.index != null ? opts.index : 0) : levelIndex;
-    save.lastLevel = targetIndex;
-    Engine.writeSave(save);
+    if (!twoP) {
+      save.lastLevel = targetIndex;
+      Engine.writeSave(save);
+    }
 
     var callbacks = makeLevelCallbacks();
     if (mustReset) {
       state = Engine.createGameState(targetIndex, Object.assign({
         kidMode: save.kidMode,
-        deathCount: deathCount,
+        playerNum: twoP ? state.playerNum : 1,
+        twoPlayer: twoP,
+        deathCount: twoP ? (state.deathCount || 0) : deathCount,
         lives: opts.lives != null ? opts.lives : Engine.defaultLives(save.kidMode),
         maxLives: Engine.defaultLives(save.kidMode),
         score: opts.score != null ? opts.score : 0,
@@ -534,7 +826,9 @@
       state = Engine.createNextLevelState(state, Object.assign({
         index: targetIndex,
         kidMode: save.kidMode,
-        deathCount: deathCount,
+        playerNum: twoP ? state.playerNum : 1,
+        twoPlayer: twoP,
+        deathCount: twoP ? (state.deathCount || 0) : deathCount,
         lives: opts.lives != null ? opts.lives : state.lives,
         score: opts.score != null ? opts.score : state.score,
         power: opts.power || (state.player ? state.player.power : undefined)
@@ -542,15 +836,22 @@
     } else {
       state = Engine.createGameState(targetIndex, Object.assign({
         kidMode: save.kidMode,
-        deathCount: deathCount,
+        playerNum: twoP ? state.playerNum : 1,
+        twoPlayer: twoP,
+        deathCount: twoP ? (state.deathCount || 0) : deathCount,
         lives: opts.lives,
         score: opts.score,
         power: opts.power
       }, callbacks));
     }
 
+    if (twoP) {
+      Engine.syncSlotFromState(session, state);
+    }
+
     mode = "playing";
     if (touchControls) touchControls.hidden = false;
+    syncPlayerChrome();
     updateHud();
   }
 
@@ -592,9 +893,21 @@
       unlockBtn.setAttribute("aria-pressed", save.unlockAll ? "true" : "false");
       unlockBtn.textContent = save.unlockAll ? "🔓 All 32 Open" : "🔒 Story Order";
     }
+    var mode1Btn = document.getElementById("btn-mode-1p");
+    var mode2Btn = document.getElementById("btn-mode-2p");
+    if (mode1Btn) {
+      mode1Btn.classList.toggle("is-active", playerCount === 1);
+      mode1Btn.setAttribute("aria-pressed", playerCount === 1 ? "true" : "false");
+    }
+    if (mode2Btn) {
+      mode2Btn.classList.toggle("is-active", playerCount === 2);
+      mode2Btn.setAttribute("aria-pressed", playerCount === 2 ? "true" : "false");
+    }
     if (playBtn) {
-      var contLv = Levels.getLevel(save.lastLevel || 0);
-      playBtn.textContent = "▶ Play " + contLv.code + " · " + contLv.name;
+      var contLv = Levels.getLevel(playerCount === 2 ? 0 : (save.lastLevel || 0));
+      playBtn.textContent = playerCount === 2
+        ? "▶ Start 2P · " + contLv.code + " · " + contLv.name
+        : "▶ Play " + contLv.code + " · " + contLv.name;
     }
 
     if (tabsEl) {
@@ -649,7 +962,8 @@
           if (unlocked) {
             card.addEventListener("click", function () {
               Audio.unlock();
-              startLevel(idx);
+              if (playerCount === 2) startTwoPlayerGame(idx);
+              else startLevel(idx);
             });
           }
           gridEl.appendChild(card);
@@ -663,7 +977,9 @@
     clearInputs();
     brainIsGameOver = false;
     setBrainGameOverChrome(false);
-    if (state.gameOver || state.lives <= 0) {
+    if (handoffOverlay) handoffOverlay.hidden = true;
+    if (results2pOverlay) results2pOverlay.hidden = true;
+    if (!isTwoPlayer() && (state.gameOver || state.lives <= 0)) {
       state = Engine.restartAfterGameOver(state, Object.assign({
         kidMode: save.kidMode,
         deathCount: deathCount
@@ -673,6 +989,7 @@
     if (brainOverlay) brainOverlay.hidden = true;
     if (touchControls) touchControls.hidden = true;
     selectedWorld = Math.floor((save.lastLevel || 0) / 4);
+    syncPlayerChrome();
     updateHud();
     renderMap();
     if (mapOverlay) mapOverlay.hidden = false;
@@ -733,10 +1050,37 @@
       soundBtn.addEventListener("click", function () { Audio.toggleMute(); paintSound(); });
       paintSound();
     }
+    var mode1Btn = document.getElementById("btn-mode-1p");
+    var mode2Btn = document.getElementById("btn-mode-2p");
+    if (mode1Btn) mode1Btn.addEventListener("click", function () {
+      Audio.unlock();
+      playerCount = 1;
+      session = null;
+      syncPlayerChrome();
+      renderMap();
+    });
+    if (mode2Btn) mode2Btn.addEventListener("click", function () {
+      Audio.unlock();
+      playerCount = 2;
+      renderMap();
+    });
     var mapBtn = document.getElementById("btn-map");
     if (mapBtn) mapBtn.addEventListener("click", function () { setPaused(true); });
     var contBtn = document.getElementById("btn-continue");
-    if (contBtn) contBtn.addEventListener("click", function () { Audio.unlock(); startLevel(save.lastLevel || 0); });
+    if (contBtn) contBtn.addEventListener("click", function () {
+      Audio.unlock();
+      if (playerCount === 2) startTwoPlayerGame(0);
+      else startLevel(save.lastLevel || 0);
+    });
+    var startTurnBtn = document.getElementById("btn-start-turn");
+    if (startTurnBtn) startTurnBtn.addEventListener("click", startActiveTurn);
+    var resPlayAgain = document.getElementById("btn-2p-play-again");
+    if (resPlayAgain) resPlayAgain.addEventListener("click", function () {
+      Audio.unlock();
+      startTwoPlayerGame(0);
+    });
+    var resToMap = document.getElementById("btn-2p-to-map");
+    if (resToMap) resToMap.addEventListener("click", function () { openMap(false); });
     var resumeBtn = document.getElementById("btn-resume");
     if (resumeBtn) resumeBtn.addEventListener("click", function () { setPaused(false); });
     var restartBtn = document.getElementById("btn-restart");
@@ -784,17 +1128,31 @@
       getState: function () { return state; },
       getSave: function () { return save; },
       getMode: function () { return mode; },
+      getPlayerCount: function () { return playerCount; },
+      getSession: function () { return session; },
       isGameOver: function () { return brainIsGameOver || !!state.gameOver; },
-      getDeathCount: function () { return deathCount; },
+      getDeathCount: function () { return isTwoPlayer() ? (state.deathCount || 0) : deathCount; },
       getQuestion: function () { return activeQuestion; },
+      setPlayerCount: function (n) {
+        playerCount = n === 2 ? 2 : 1;
+        if (playerCount === 1) session = null;
+        if (mode === "map") renderMap();
+        syncPlayerChrome();
+      },
+      startTwoPlayer: startTwoPlayerGame,
+      startTurn: startActiveTurn,
       startLevel: startLevel,
       advanceLevel: function (idx) { startLevel(idx != null ? idx : state.levelIndex + 1, { carryRun: true }); },
       restartGameOver: restartFreshRun,
       openMap: openMap,
       triggerDeath: function (forceTier) {
         if (forceTier != null) {
-          deathCount = Math.max(0, forceTier - 1);
-          state.deathCount = deathCount;
+          if (isTwoPlayer()) {
+            state.deathCount = Math.max(0, forceTier - 1);
+          } else {
+            deathCount = Math.max(0, forceTier - 1);
+            state.deathCount = deathCount;
+          }
         }
         Engine.loseLife(state);
       }

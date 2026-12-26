@@ -499,14 +499,20 @@
       ctx.fill();
     }
 
+    var p2 = state.playerNum === 2;
     var cloakMain = rainbow
       ? "hsl(" + ((state.time * 420) % 360) + ", 90%, 60%)"
-      : archmage ? "#7c3aed" : big ? "#4338ca" : "#3730a3";
-    var trimColor = archmage ? "#ffe066" : "#fbbf24";
+      : p2
+        ? (archmage ? "#0891b2" : big ? "#0d9488" : "#0f766e")
+        : (archmage ? "#7c3aed" : big ? "#4338ca" : "#3730a3");
+    var capeColor = p2 ? (archmage ? "#0e7490" : "#115e59") : (archmage ? "#6d28d9" : "#312e81");
+    var trimColor = p2 ? (archmage ? "#99f6e4" : "#5eead4") : (archmage ? "#ffe066" : "#fbbf24");
+    var hatStarColor = p2 ? "#99f6e4" : "#ffe066";
+    var crystalGlow = p2 ? (archmage ? "#fb7185" : "#2dd4bf") : (archmage ? "#ff66c4" : "#38bdf8");
 
     // Flowing wizard cape behind
     var wave = Math.sin(state.time * 11 + p.anim) * 3;
-    ctx.fillStyle = archmage ? "#6d28d9" : "#312e81";
+    ctx.fillStyle = capeColor;
     ctx.strokeStyle = "#1e1040";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -579,7 +585,7 @@
     ctx.fillStyle = trimColor;
     ctx.fillRect(-9, -33, 17, 3);
     // Twinkling star on hat
-    ctx.fillStyle = "#ffe066";
+    ctx.fillStyle = hatStarColor;
     ctx.beginPath();
     ctx.arc(-1, -39, 2.5, 0, Math.PI * 2);
     ctx.fill();
@@ -593,12 +599,11 @@
     ctx.lineTo(17, -28 + staffBob);
     ctx.stroke();
     // Glowing diamond crystal tip
-    var glowCol = archmage ? "#ff66c4" : "#38bdf8";
-    ctx.fillStyle = archmage ? "rgba(255, 214, 10, 0.45)" : "rgba(56, 189, 248, 0.35)";
+    ctx.fillStyle = p2 ? "rgba(94, 234, 212, 0.42)" : (archmage ? "rgba(255, 214, 10, 0.45)" : "rgba(56, 189, 248, 0.35)");
     ctx.beginPath();
     ctx.arc(17, -30 + staffBob, archmage ? 8.5 : 6.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = archmage ? "#ffe066" : glowCol;
+    ctx.fillStyle = (!p2 && archmage) ? "#ffe066" : crystalGlow;
     ctx.strokeStyle = "#1e1040";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -610,6 +615,25 @@
     ctx.fill(); ctx.stroke();
 
     ctx.restore();
+
+    if (state.twoPlayer) {
+      var badgeY = bottom - (48 + 14) * scale;
+      var badgeLabel = p2 ? "P2" : "P1";
+      ctx.save();
+      ctx.translate(cx, badgeY);
+      drawRoundedRect(ctx, -14, -10, 28, 18, 9);
+      ctx.fillStyle = p2 ? "#0d9488" : "#6d28d9";
+      ctx.fill();
+      ctx.strokeStyle = p2 ? "#99f6e4" : "#ffd60a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 10px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeLabel, 0, -1);
+      ctx.restore();
+    }
   }
 
   function drawEnemy(ctx, e, t) {
