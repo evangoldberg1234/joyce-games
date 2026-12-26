@@ -251,6 +251,219 @@ function mulberry32(seed) {
   console.log("Math Wizard Bros checks passed (32 levels, runes, per-death escalation, carried lives, Game Over reset).");
 })();
 
+/* ---------- 3b. Math Wizard Bros 2P Alternating Mode ---------- */
+(function testMathWizard2P() {
+  var sess = Wizard.createTwoPlayerSession({ kidMode: false });
+  assert.strictEqual(sess.playerCount, 2);
+  assert.strictEqual(sess.activePlayer, 0);
+  assert.strictEqual(sess.players[0].lives, 3);
+  assert.strictEqual(sess.players[1].lives, 3);
+  assert.strictEqual(sess.players[0].code, "1-1");
+  assert.strictEqual(sess.players[1].code, "1-1");
+
+  // P1 starts, clears 1-1 -> advances to 1-2 with score/power/runes/owls
+  var p1 = Wizard.createOrResumePlayerState(sess);
+  assert.strictEqual(p1.playerNum, 1);
+  assert.strictEqual(p1.twoPlayer, true);
+  p1.score = 1500;
+  p1.treats = 6;
+  p1.kittensFound = 2;
+  Wizard.setPlayerPower(p1, "yarn");
+  Wizard.recordSlotLevelClear(sess, p1, {
+    index: 0, code: "1-1", score: 1500, treats: 6, kittens: 2, lives: 3, power: "yarn"
+  });
+  var p1Lv2 = Wizard.createNextLevelState(p1, { index: 1 });
+  assert.strictEqual(p1Lv2.playerNum, 1);
+  assert.strictEqual(p1Lv2.code, "1-2");
+  p1Lv2.score = 1900;
+  p1Lv2.treats = 2;
+  p1Lv2.kittensFound = 1;
+  Wizard.syncSlotFromState(sess, p1Lv2);
+
+  // P1 dies on 1-2 -> Brain Break -> handoff to P2
+  Wizard.loseLife(p1Lv2);
+  assert.strictEqual(p1Lv2.lives, 2);
+  assert.strictEqual(p1Lv2.deathCount, 1);
+  var out1 = Wizard.resolveTurnAfterBrainBreak(sess, p1Lv2);
+  assert.strictEqual(out1.action, "handoff");
+  assert.strictEqual(out1.nextPlayer, 2);
+  assert.strictEqual(out1.prevGameOver, false);
+  assert.strictEqual(sess.activePlayer, 1);
+  // P1 got +250 Brain Power and keeps 1-2 / yarn / runes / owls / deathCount 1
+  assert.strictEqual(sess.players[0].score, 2150);
+  assert.strictEqual(sess.players[0].code, "1-2");
+  assert.strictEqual(sess.players[0].runes, 8);
+  assert.strictEqual(sess.players[0].owls, 3);
+  assert.strictEqual(sess.players[0].lives, 2);
+  assert.strictEqual(sess.players[0].deathCount, 1);
+
+  // P2 starts cleanly on 1-1 with full hearts, score 0, independent deathCount 0!
+  var p2 = Wizard.createOrResumePlayerState(sess);
+  assert.strictEqual(p2.playerNum, 2);
+  assert.strictEqual(p2.code, "1-1");
+  assert.strictEqual(p2.lives, 3);
+  assert.strictEqual(p2.score, 0);
+  assert.strictEqual(p2.player.power, "small");
+  assert.strictEqual(p2.deathCount, 0);
+
+  // P2 loses all lives (1st death hands back to P1, P1 resumes 1-2!)
+  p2.score = 400;
+  Wizard.loseLife(p2);
+  assert.strictEqual(p2.deathCount, 1);
+  var out2 = Wizard.resolveTurnAfterBrainBreak(sess, p2);
+  assert.strictEqual(out2.action, "handoff");
+  assert.strictEqual(out2.nextPlayer, 1);
+  assert.strictEqual(sess.players[1].score, 650);
+  assert.strictEqual(sess.players[1].lives, 2);
+
+  // P1 resumes THEIR OWN level 1-2 with score 2150 & lives 2!
+  var p1Back = Wizard.createOrResumePlayerState(sess);
+  assert.strictEqual(p1Back.playerNum, 1);
+  assert.strictEqual(p1Back.code, "1-2");
+  assert.strictEqual(p1Back.score, 2150);
+  assert.strictEqual(p1Back.lives, 2);
+  assert.strictEqual(p1Back.deathCount, 1);
+
+  // P1 runs out of lives (Game Over) -> hands off to surviving P2
+  p1Back.lives = 1;
+  Wizard.loseLife(p1Back);
+  assert.strictEqual(p1Back.gameOver, true);
+  var out3 = Wizard.resolveTurnAfterBrainBreak(sess, p1Back);
+  assert.strictEqual(out3.action, "handoff");
+  assert.strictEqual(out3.prevGameOver, true);
+  assert.strictEqual(out3.nextPlayer, 2);
+  assert.strictEqual(sess.players[0].gameOver, true);
+  assert.strictEqual(sess.players[0].lives, 0);
+
+  // P2 dies while P1 is already OUT -> P2 continues!
+  var p2Cont = Wizard.createOrResumePlayerState(sess);
+  Wizard.loseLife(p2Cont);
+  assert.strictEqual(p2Cont.lives, 1);
+  var out4 = Wizard.resolveTurnAfterBrainBreak(sess, p2Cont);
+  assert.strictEqual(out4.action, "continue");
+  assert.strictEqual(out4.nextPlayer, 2);
+
+  // P2 loses final life -> BOTH finished -> 2P Final Results (P1 wins 2150 vs 900)
+  p2Cont.score = 2400; // P2 takes the lead!
+  Wizard.loseLife(p2Cont);
+  assert.strictEqual(p2Cont.gameOver, true);
+  var out5 = Wizard.resolveTurnAfterBrainBreak(sess, p2Cont);
+  assert.strictEqual(out5.action, "results");
+  assert.strictEqual(out5.allFinished, true);
+  assert.strictEqual(out5.winner, 2);
+
+  // Tie detection
+  sess.players[0].score = 2400;
+  assert.strictEqual(Wizard.getTwoPlayerWinner(sess), 0);
+
+  // Clean reset returns BOTH players to World 1-1, score 0, full hearts
+  Wizard.resetTwoPlayerSession(sess, { kidMode: true });
+  assert.strictEqual(sess.activePlayer, 0);
+  assert.strictEqual(sess.allFinished, false);
+  sess.players.forEach(function (pl) {
+    assert.strictEqual(pl.code, "1-1");
+    assert.strictEqual(pl.levelIdx, 0);
+    assert.strictEqual(pl.score, 0);
+    assert.strictEqual(pl.lives, 5);
+    assert.strictEqual(pl.maxLives, 5);
+    assert.strictEqual(pl.runes, 0);
+    assert.strictEqual(pl.owls, 0);
+    assert.strictEqual(pl.deathCount, 0);
+    assert.strictEqual(pl.gameOver, false);
+    assert.strictEqual(pl.savedState, null);
+  });
+  console.log("Math Wizard Bros 2P alternating checks passed.");
+})();
+
+/* ---------- 2b. Math Tetris 2P Alternating Mode ---------- */
+(function testTetris2P() {
+  var sess = Tetris.createTwoPlayerSession({ rng1: mulberry32(101), rng2: mulberry32(202) });
+  assert.strictEqual(sess.playerCount, 2);
+  assert.strictEqual(sess.activePlayer, 0);
+  assert.strictEqual(sess.players[0].lives, 3);
+  assert.strictEqual(sess.players[1].lives, 3);
+
+  var p1 = sess.players[0].state;
+  var p2 = sess.players[1].state;
+  assert.notStrictEqual(p1.board, p2.board, "independent boards per player");
+
+  // Mutate P1's board, hold, score, level, round
+  p1.board[19][0] = "T";
+  p1.board[19][1] = "I";
+  Tetris.holdPiece(p1);
+  p1.score = 1200;
+  p1.lines = 4;
+  p1.round = 2;
+  p1.level = 2;
+  p1.mathStreak = 1;
+
+  // Verify P2 is completely untouched
+  assert.strictEqual(p2.board[19][0], null, "P2 board unaffected by P1");
+  assert.strictEqual(p2.hold, null, "P2 hold unaffected by P1");
+  assert.strictEqual(p2.score, 0, "P2 score unaffected by P1");
+  assert.strictEqual(p2.round, 1, "P2 round unaffected by P1");
+
+  // P1 tops out -> loses 1 life -> Math Break -> board resets keeping score/level/round -> handoff to P2
+  var t1 = Tetris.recordTwoPlayerTopOut(sess);
+  assert.strictEqual(t1.livesLeft, 2);
+  assert.strictEqual(t1.gameOver, false);
+  Tetris.advanceAfterDeathMath(p1, 250);
+  var r1 = Tetris.resolveTwoPlayerAfterTopOut(sess);
+  assert.strictEqual(r1.action, "handoff");
+  assert.strictEqual(r1.nextPlayer, 2);
+  assert.strictEqual(p1.board[19][0], null, "P1 board cleared for next turn");
+  assert.strictEqual(p1.score, 1450, "P1 score kept + math break bonus");
+  assert.strictEqual(p1.round, 2, "P1 round preserved across top-out");
+  assert.strictEqual(p1.level, 2, "P1 level preserved across top-out");
+
+  // P2 tops out all 3 lives while alternating, then P1 finishes
+  p2.score = 900;
+  Tetris.recordTwoPlayerTopOut(sess); // P2 lives 2
+  assert.strictEqual(Tetris.resolveTwoPlayerAfterTopOut(sess).nextPlayer, 1);
+
+  Tetris.recordTwoPlayerTopOut(sess); // P1 lives 1
+  assert.strictEqual(Tetris.resolveTwoPlayerAfterTopOut(sess).nextPlayer, 2);
+
+  Tetris.recordTwoPlayerTopOut(sess); // P2 lives 1
+  assert.strictEqual(Tetris.resolveTwoPlayerAfterTopOut(sess).nextPlayer, 1);
+
+  // P1 loses final life -> hands off to surviving P2
+  var tP1Out = Tetris.recordTwoPlayerTopOut(sess);
+  assert.strictEqual(tP1Out.gameOver, true);
+  var rP1Out = Tetris.resolveTwoPlayerAfterTopOut(sess);
+  assert.strictEqual(rP1Out.action, "handoff");
+  assert.strictEqual(rP1Out.prevGameOver, true);
+  assert.strictEqual(rP1Out.nextPlayer, 2);
+
+  // P2 loses final life -> BOTH finished -> 2P results (P1 wins 1450 vs 900)
+  var tP2Out = Tetris.recordTwoPlayerTopOut(sess);
+  assert.strictEqual(tP2Out.gameOver, true);
+  var rDone = Tetris.resolveTwoPlayerAfterTopOut(sess);
+  assert.strictEqual(rDone.action, "results");
+  assert.strictEqual(rDone.allFinished, true);
+  assert.strictEqual(rDone.winner, 1);
+
+  // Tie case
+  p2.score = p1.score;
+  assert.strictEqual(Tetris.getTwoPlayerWinner(sess), 0);
+
+  // Clean reset
+  Tetris.resetTwoPlayerSession(sess, { rng1: mulberry32(303), rng2: mulberry32(404) });
+  assert.strictEqual(sess.activePlayer, 0);
+  assert.strictEqual(sess.allFinished, false);
+  sess.players.forEach(function (pl) {
+    assert.strictEqual(pl.lives, 3);
+    assert.strictEqual(pl.gameOver, false);
+    assert.strictEqual(pl.deathCount, 0);
+    assert.strictEqual(pl.state.score, 0);
+    assert.strictEqual(pl.state.lines, 0);
+    assert.strictEqual(pl.state.round, 1);
+    assert.strictEqual(pl.state.level, 1);
+    assert.strictEqual(pl.state.board[19][0], null);
+  });
+  console.log("Math Tetris 2P alternating checks passed.");
+})();
+
 /* ---------- 4. Bernie Loader-to-Excavator Stages ---------- */
 (function testBernieGrow() {
   assert.strictEqual(GrowStages.STAGES.length, 5);
