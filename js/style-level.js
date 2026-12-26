@@ -952,7 +952,7 @@
     var homework = settings.homework || {};
     return {
       name: settings.childName || "Joyce",
-      bot: settings.botName || "Sofie",
+      bot: settings.botName || "????",
       price: prices.newGame != null ? prices.newGame : 20,
       practice: prices.practice != null ? prices.practice : 1,
       sheet: homework.perSheet != null ? homework.perSheet : 10,

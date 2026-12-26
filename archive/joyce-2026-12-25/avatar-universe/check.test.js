@@ -76,14 +76,15 @@ seeded.houses.forEach(function (house) {
   });
 });
 
-var root = path.join(__dirname, "..");
+var root = path.join(__dirname, "..", "..", "..");
 var html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 var games = fs.readFileSync(path.join(root, "games.js"), "utf8");
 var faceSrc = fs.readFileSync(path.join(__dirname, "face.js"), "utf8");
 var arcade = fs.readFileSync(path.join(__dirname, "arcade.js"), "utf8");
-assert.ok(games.indexOf('href: "avatar-universe/index.html"') !== -1);
-assert.ok(html.indexOf('href="../index.html"') !== -1);
-assert.ok(html.indexOf("../brain-break/brain-break.js") !== -1);
+assert.ok(games.indexOf('href: "avatar-universe/index.html"') === -1, "archived world is off Joyce's home list");
+assert.ok(fs.existsSync(path.join(__dirname, "index.html")), "archived JOYCE'S WORLD stays playable");
+assert.ok(html.indexOf('href="../../../index.html"') !== -1);
+assert.ok(html.indexOf("../../../brain-break/brain-break.js") !== -1);
 assert.ok(html.indexOf("http://") === -1);
 assert.ok(html.indexOf("https://") === -1);
 assert.ok(faceSrc.indexOf("isUserVerifyingPlatformAuthenticatorAvailable") !== -1);
