@@ -32,7 +32,7 @@
     siteTitle: "Joyce's Web",
 
     /* The chat buddy. The bubble uses this name. */
-    botName: "Sofie",
+    botName: "????",
     botEmoji: "🦊",
 
     /* blue, or a hex color such as #2b86f0. "blue" is this site's sky blue. */

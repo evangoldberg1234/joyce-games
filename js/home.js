@@ -15,14 +15,7 @@
     "practice/index.html": "game.practice",
     "books/index.html": "game.books",
     "homework/index.html": "game.homework",
-    "worksheets/index.html": "game.worksheets",
-    "animal-puzzle/index.html": "game.animals",
-    "ice-cream-scoop/index.html": "game.icecream",
-    "spa-salon/index.html": "game.spa",
-    "colorku/index.html": "game.marbles",
-    "avatar-universe/index.html": "game.avatar",
-    "tetris/index.html": "game.tetris",
-    "math-wizard/index.html": "game.mathwizard"
+    "worksheets/index.html": "game.worksheets"
   };
 
   function draw() {

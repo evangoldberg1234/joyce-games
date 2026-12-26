@@ -7,9 +7,10 @@ var path = require("path");
 
 var ROOT = path.join(__dirname, "..");
 var MathGen = require(path.join(ROOT, "js/math-challenge.js"));
-var Tetris = require(path.join(ROOT, "tetris/engine.js"));
-var WizardLevels = require(path.join(ROOT, "math-wizard/levels.js"));
-var Wizard = require(path.join(ROOT, "math-wizard/engine.js"));
+var ARCHIVE = path.join(ROOT, "archive/joyce-2026-12-25");
+var Tetris = require(path.join(ARCHIVE, "tetris/engine.js"));
+var WizardLevels = require(path.join(ARCHIVE, "math-wizard/levels.js"));
+var Wizard = require(path.join(ARCHIVE, "math-wizard/engine.js"));
 var GrowStages = require(path.join(ROOT, "bernie/loader-grow/stages.js"));
 
 function mulberry32(seed) {
@@ -488,15 +489,23 @@ function mulberry32(seed) {
 /* ---------- 5. Safety, Self-Contained Assets & Hub Links ---------- */
 (function testSafetyAndHubs() {
   var homeGames = fs.readFileSync(path.join(ROOT, "games.js"), "utf8");
-  assert.ok(homeGames.indexOf("tetris/index.html") !== -1, "games.js links Math Tetris");
-  assert.ok(homeGames.indexOf("math-wizard/index.html") !== -1, "games.js links Math Wizard Bros");
+  ["level-test/index.html", "practice/index.html", "books/index.html", "homework/index.html", "worksheets/index.html"].forEach(function (href) {
+    assert.ok(homeGames.indexOf(href) !== -1, "games.js still links " + href);
+  });
+  ["animal-puzzle/index.html", "ice-cream-scoop/index.html", "spa-salon/index.html", "colorku/index.html", "avatar-universe/index.html", "tetris/index.html", "math-wizard/index.html"].forEach(function (href) {
+    assert.strictEqual(homeGames.indexOf(href), -1, "games.js no longer lists " + href);
+  });
+  ["animal-puzzle", "ice-cream-scoop", "spa-salon", "colorku", "avatar-universe", "tetris", "math-wizard"].forEach(function (dir) {
+    assert.ok(fs.existsSync(path.join(ARCHIVE, dir, "index.html")), "archived " + dir + " remains");
+    assert.ok(!fs.existsSync(path.join(ROOT, dir, "index.html")), dir + " is not left on the live root");
+  });
 
   var bernieHub = fs.readFileSync(path.join(ROOT, "bernie/index.html"), "utf8");
   assert.ok(bernieHub.indexOf("loader-grow/index.html") !== -1, "bernie hub links loader-grow");
 
   var checkDirs = [
-    "tetris",
-    "math-wizard",
+    "archive/joyce-2026-12-25/tetris",
+    "archive/joyce-2026-12-25/math-wizard",
     "bernie/loader-grow"
   ];
   checkDirs.forEach(function (dir) {
