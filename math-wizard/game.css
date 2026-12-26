@@ -551,6 +551,35 @@
   color: #064e3b;
 }
 
+.mw-badge.is-run {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.mw-badge[hidden] {
+  display: none;
+}
+
+.mw-overlay.is-gameover {
+  background: rgba(58, 12, 34, 0.82);
+}
+
+.mw-brain-card.is-gameover {
+  border-color: #f43f5e;
+  box-shadow: 0 10px 0 #4c0519, 0 0 38px rgba(244, 63, 94, 0.45);
+}
+
+.mw-brain-card.is-gameover .mw-brain-kicker {
+  background: #ffe4e6;
+  border-color: #be123c;
+  color: #881337;
+}
+
+.mw-brain-card.is-gameover .mw-brain-title {
+  color: #9f1239;
+}
+
 .mw-brain-sub {
   margin: 4px 0 10px;
   font-size: 15px;
@@ -668,6 +697,7 @@
   .mw-hud-strip {
     order: 3;
     flex: 1 0 100%;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 4px;
   }
